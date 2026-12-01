@@ -11,6 +11,28 @@ Birthday Alert is a simple and efficient tool that sends automated email reminde
 - System design and work stages (Hebrew): [docs/PLAN.md](docs/PLAN.md)
 - Task checklist (Hebrew): [docs/TASKS.md](docs/TASKS.md)
 
+## Project Structure
+
+```
+backend/    Python server (FastAPI)
+frontend/   React UI (added in stage 7)
+docs/       Planning and documentation
+```
+
 ## Getting Started
 
-_Setup instructions will be added soon._
+Requires Python 3.13.
+
+```powershell
+cd backend
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+copy .env.example .env   # then fill in real values
+```
+
+Run the tests:
+
+```powershell
+pytest
+```
