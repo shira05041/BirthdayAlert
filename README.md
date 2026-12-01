@@ -31,6 +31,24 @@ pip install -r requirements-dev.txt
 copy .env.example .env   # then fill in real values
 ```
 
+Create or update the database tables:
+
+```powershell
+alembic upgrade head
+```
+
+Run the server (API docs at http://127.0.0.1:8000/docs):
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+After changing the models, create a new migration:
+
+```powershell
+alembic revision --autogenerate -m "describe the change"
+```
+
 Run the tests:
 
 ```powershell
