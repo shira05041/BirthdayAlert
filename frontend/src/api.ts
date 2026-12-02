@@ -1,0 +1,105 @@
+// Talking to the server. All requests go to /api, which the dev server forwards to FastAPI.
+// The login token lives in an httponly cookie, so there is nothing to store here.
+
+const API_BASE = import.meta.env.VITE_API_URL ?? '/api'
+
+// ---------------------------------------------------------------- types (match backend/app/schemas.py)
+
+export type EventType = 'birthday' | 'anniversary' | 'yahrzeit' | 'other'
+export type CalendarType = 'gregorian' | 'hebrew'
+
+export interface User {
+  id: number
+  email: string
+  name: string
+  send_hour: number
+  timezone: string
+  default_reminder_days: number[]
+}
+
+export interface Event {
+  id: number
+  contact_id: number
+  event_type: EventType
+  title: string | null
+  calendar: CalendarType
+  day: number
+  month: number
+  year: number | null
+  reminder_days: number[]
+}
+
+export interface Contact {
+  id: number
+  name: string
+  relation: string | null
+  notes: string | null
+  events: Event[]
+}
+
+export interface UpcomingEvent {
+  event: Event
+  contact_name: string
+  occurrence_date: string // YYYY-MM-DD, Gregorian
+  days_until: number
+  years: number | null
+}
+
+// ---------------------------------------------------------------- errors
+
+export class ApiError extends Error {
+  status: number
+  detail: unknown
+
+  constructor(status: number, detail: unknown) {
+    super(typeof detail === 'string' ? detail : `HTTP ${status}`)
+    this.status = status
+    this.detail = detail
+  }
+}
+
+/** A Hebrew message for an error, for showing to the user. */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return 'אין חיבור לשרת. כדאי לנסות שוב בעוד רגע.'
+  }
+  switch (error.status) {
+    case 401:
+      return 'צריך להתחבר מחדש.'
+    case 404:
+      return 'הפריט לא נמצא. אולי הוא נמחק.'
+    case 422:
+      return 'חלק מהפרטים לא תקינים. כדאי לבדוק את הטופס.'
+    default:
+      return 'משהו השתבש בשרת. כדאי לנסות שוב.'
+  }
+}
+
+// ---------------------------------------------------------------- requests
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(API_BASE + path, {
+    method,
+    credentials: 'include',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (response.status === 204) {
+    return undefined as T
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new ApiError(response.status, data?.detail ?? null)
+  }
+  return data as T
+}
+
+export const api = {
+  register: (data: { email: string; password: string; name: string }) =>
+    request<User>('POST', '/auth/register', data),
+  login: (data: { email: string; password: string }) => request<User>('POST', '/auth/login', data),
+  logout: () => request<void>('POST', '/auth/logout'),
+
+  me: () => request<User>('GET', '/users/me'),
+  updateMe: (data: Partial<Omit<User, 'id' | 'email'>>) => request<User>('PATCH', '/users/me', data),
+}

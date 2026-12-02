@@ -15,7 +15,7 @@ Birthday Alert is a simple and efficient tool that sends automated email reminde
 
 ```
 backend/    Python server (FastAPI)
-frontend/   React UI (added in stage 7)
+frontend/   React UI (Vite, TypeScript, Tailwind)
 docs/       Planning and documentation
 ```
 
@@ -62,4 +62,22 @@ Run the tests:
 
 ```powershell
 pytest
+```
+
+### Frontend
+
+Requires Node.js 22. With the server running, in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev     # http://localhost:5173
+```
+
+The dev server forwards `/api/*` to the server at `http://127.0.0.1:8000`, so the login
+cookie works without CORS. To use another address, set `API_PROXY_TARGET` before `npm run dev`.
+
+```powershell
+npm run build   # type check and production build
+npm run lint
 ```
