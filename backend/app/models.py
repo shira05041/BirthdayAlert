@@ -106,7 +106,10 @@ class Contact(Base):
 
     user: Mapped[User] = relationship(back_populates="contacts")
     events: Mapped[list["Event"]] = relationship(
-        back_populates="contact", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="contact",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="Event.id",
     )
 
 
@@ -126,7 +129,10 @@ class Event(Base):
 
     contact: Mapped[Contact] = relationship(back_populates="events")
     reminder_rules: Mapped[list["ReminderRule"]] = relationship(
-        back_populates="event", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="event",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ReminderRule.days_before",
     )
     reminders_sent: Mapped[list["ReminderSent"]] = relationship(
         back_populates="event", cascade="all, delete-orphan", passive_deletes=True
@@ -136,6 +142,10 @@ class Event(Base):
         CheckConstraint("day BETWEEN 1 AND 31", name="ck_events_day"),
         CheckConstraint("month BETWEEN 1 AND 14", name="ck_events_month"),
     )
+
+    @property
+    def reminder_days(self) -> list[int]:
+        return sorted(rule.days_before for rule in self.reminder_rules)
 
 
 class ReminderRule(Base):

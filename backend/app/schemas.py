@@ -1,15 +1,52 @@
 """Request and response schemas for the API."""
 
+from datetime import date
+from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pyluach import dates as hdates
+
+from app.dates import EventDate, validate_event_date
+from app.models import CalendarType, EventType
 
 MAX_REMINDER_DAYS_BEFORE = 365
 MAX_REMINDER_RULES = 10
+MIN_GREGORIAN_YEAR = 1900
+MIN_HEBREW_YEAR = 5660  # 1899/1900
 
 
 def _normalize_email(value: str) -> str:
     return value.strip().lower()
+
+
+def _strip_or_none(value: str | None) -> str | None:
+    """Strip spaces; an empty string becomes None."""
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def validate_event_fields(
+    event_type: EventType,
+    title: str | None,
+    calendar: CalendarType,
+    day: int,
+    month: int,
+    year: int | None,
+) -> None:
+    """Raise ValueError if the event's fields do not make sense together."""
+    if event_type == EventType.OTHER and not title:
+        raise ValueError("an event of type 'other' needs a title")
+    if year is not None:
+        if calendar == CalendarType.GREGORIAN:
+            min_year, this_year = MIN_GREGORIAN_YEAR, date.today().year
+        else:
+            min_year, this_year = MIN_HEBREW_YEAR, hdates.HebrewDate.today().year
+        if not min_year <= year <= this_year:
+            raise ValueError(f"year must be between {min_year} and {this_year}")
+    validate_event_date(EventDate(calendar, day, month, year))
 
 
 def _clean_reminder_days(days: list[int]) -> list[int]:
@@ -86,3 +123,126 @@ class UserSettingsUpdate(BaseModel):
     @classmethod
     def _check_reminder_days(cls, value: list[int] | None) -> list[int] | None:
         return None if value is None else _clean_reminder_days(value)
+
+
+# ---------------------------------------------------------------- contacts
+
+
+class ContactCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    relation: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    _clean_optional = field_validator("relation", "notes")(_strip_or_none)
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("name must not be empty")
+        return value
+
+
+class ContactUpdate(BaseModel):
+    """Partial update. An explicit null clears relation / notes, and is ignored for name."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    relation: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    _clean_optional = field_validator("relation", "notes")(_strip_or_none)
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("name must not be empty")
+        return value
+
+
+# ---------------------------------------------------------------- events
+
+
+class EventCreate(BaseModel):
+    contact_id: int
+    event_type: EventType
+    title: str | None = Field(default=None, max_length=100)
+    calendar: CalendarType
+    day: int
+    month: int
+    year: int | None = None
+    # None = use the user's default reminder days
+    reminder_days: list[int] | None = Field(default=None, max_length=MAX_REMINDER_RULES)
+
+    _clean_title = field_validator("title")(_strip_or_none)
+
+    @field_validator("reminder_days")
+    @classmethod
+    def _check_reminder_days(cls, value: list[int] | None) -> list[int] | None:
+        return None if value is None else _clean_reminder_days(value)
+
+    @model_validator(mode="after")
+    def _check_event(self) -> Self:
+        validate_event_fields(
+            self.event_type, self.title, self.calendar, self.day, self.month, self.year
+        )
+        return self
+
+
+class EventUpdate(BaseModel):
+    """Partial update. The full event is validated after merging with the stored values.
+
+    An explicit null clears title / year, and is ignored for the other fields.
+    """
+
+    contact_id: int | None = None
+    event_type: EventType | None = None
+    title: str | None = Field(default=None, max_length=100)
+    calendar: CalendarType | None = None
+    day: int | None = None
+    month: int | None = None
+    year: int | None = None
+    reminder_days: list[int] | None = Field(default=None, max_length=MAX_REMINDER_RULES)
+
+    _clean_title = field_validator("title")(_strip_or_none)
+
+    @field_validator("reminder_days")
+    @classmethod
+    def _check_reminder_days(cls, value: list[int] | None) -> list[int] | None:
+        return None if value is None else _clean_reminder_days(value)
+
+
+class EventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    contact_id: int
+    event_type: EventType
+    title: str | None
+    calendar: CalendarType
+    day: int
+    month: int
+    year: int | None
+    reminder_days: list[int]
+
+
+class ContactOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    relation: str | None
+    notes: str | None
+    events: list[EventOut]
+
+
+class UpcomingEventOut(BaseModel):
+    event: EventOut
+    contact_name: str
+    occurrence_date: date  # the Gregorian date of the next occurrence
+    days_until: int
+    years: int | None  # age / years married on that date, when the year is known
