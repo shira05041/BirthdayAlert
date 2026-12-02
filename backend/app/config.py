@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     mail_username: str = ""
     mail_password: str = ""
     mail_from: str = ""
+    mail_from_name: str = "BirthdayAlert"
 
     default_timezone: str = "Asia/Jerusalem"
     default_send_hour: int = 8

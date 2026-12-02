@@ -43,6 +43,15 @@ Run the server (API docs at http://127.0.0.1:8000/docs):
 uvicorn app.main:app --reload
 ```
 
+Send the reminder emails that are due (the daily job). Sending needs `MAIL_USERNAME` and
+`MAIL_PASSWORD` in `.env` — for Gmail, create an App Password (requires 2-Step Verification):
+
+```powershell
+python -m app.reminders --dry-run           # only show what would be sent
+python -m app.reminders                     # send now (respects each user's send hour)
+python -m app.reminders --date 2026-12-25   # treat this date as today, ignore send hours
+```
+
 After changing the models, create a new migration:
 
 ```powershell
