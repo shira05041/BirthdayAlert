@@ -1,0 +1,52 @@
+"""Login cookie helpers and the dependency that protects endpoints."""
+
+from fastapi import Depends, HTTPException, Request, Response, status
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import User
+from app.security import create_access_token, decode_access_token
+
+COOKIE_NAME = "access_token"
+
+
+def set_login_cookie(response: Response, user: User) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=create_access_token(user.id),
+        max_age=settings.access_token_expire_minutes * 60,
+        httponly=True,  # not readable from JavaScript
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+def clear_login_cookie(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    """FastAPI dependency: the logged-in user, or 401 if there is no valid login cookie."""
+    not_authenticated = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated"
+    )
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise not_authenticated
+    user_id = decode_access_token(token)
+    if user_id is None:
+        raise not_authenticated
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_authenticated
+    return user

@@ -9,7 +9,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     database_url: str = "sqlite:///./birthday_alert.db"
-    secret_key: str = "dev-secret-change-me"
+    # At least 32 characters. Development only - set a real random value in production.
+    secret_key: str = "dev-only-secret-key-change-me-in-production"
+
+    # Login token: lifetime, and whether the cookie is sent over HTTPS only
+    access_token_expire_minutes: int = 60 * 24 * 7
+    cookie_secure: bool = False
 
     mail_server: str = "smtp.gmail.com"
     mail_port: int = 587
