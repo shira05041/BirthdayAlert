@@ -6,10 +6,7 @@ import { ContactFormPage } from './pages/ContactFormPage'
 import { ContactsPage } from './pages/ContactsPage'
 import { EventFormPage } from './pages/EventFormPage'
 import { SettingsPage } from './pages/SettingsPage'
-
-function HomePage() {
-  return <h1 className="text-2xl font-bold">אירועים קרובים</h1>
-}
+import { UpcomingPage } from './pages/UpcomingPage'
 
 export default function App() {
   return (
@@ -19,7 +16,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<Layout />}>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<UpcomingPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/contacts/new" element={<ContactFormPage key="new" />} />
             <Route path="/contacts/:id/edit" element={<ContactFormPage key="edit" />} />

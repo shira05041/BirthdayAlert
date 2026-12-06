@@ -120,3 +120,62 @@ export function formatReminderDays(days: number[]): string {
   }
   return days.map(formatReminderDay).join(', ')
 }
+
+// ---------------------------------------------------------------- upcoming events
+
+/** "YYYY-MM-DD" from the server as a local date (not UTC, so the day does not shift). */
+export function parseIsoDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+const hebrewDateParts = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long' })
+const weekdayFormat = new Intl.DateTimeFormat('he-IL', { weekday: 'long' })
+
+/** The Hebrew date of a day, e.g. "כ״ו בכסלו" or "ט״ו באדר ב׳". */
+export function formatHebrewDate(date: Date): string {
+  const parts = hebrewDateParts.formatToParts(date)
+  const day = Number(parts.find((part) => part.type === 'day')?.value)
+  const month = parts.find((part) => part.type === 'month')?.value ?? ''
+  return `${hebrewNumeral(day)} ב${month}`
+}
+
+/** e.g. "יום ראשון, 6 בדצמבר" */
+export function formatGregorianLong(date: Date): string {
+  return `${weekdayFormat.format(date)}, ${date.getDate()} ב${GREGORIAN_MONTHS[date.getMonth() + 1]}`
+}
+
+export function formatDaysUntil(days: number): string {
+  switch (days) {
+    case 0:
+      return 'היום'
+    case 1:
+      return 'מחר'
+    case 2:
+      return 'בעוד יומיים'
+    case 7:
+      return 'בעוד שבוע'
+    case 14:
+      return 'בעוד שבועיים'
+    default:
+      return `בעוד ${days} ימים`
+  }
+}
+
+/** The age or number of years on the event's date, or '' when not known. */
+export function formatYears(eventType: EventType, years: number | null): string {
+  if (years === null || years <= 0) {
+    return ''
+  }
+  const count = years === 1 ? 'שנה אחת' : years === 2 ? 'שנתיים' : `${years} שנים`
+  switch (eventType) {
+    case 'birthday':
+      return `גיל ${years}`
+    case 'anniversary':
+      return `${count} לנישואין`
+    case 'yahrzeit':
+      return `${count} לפטירה`
+    default:
+      return count
+  }
+}
