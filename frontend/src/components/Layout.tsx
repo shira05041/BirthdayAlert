@@ -1,7 +1,10 @@
 import { NavLink, Navigate, Outlet } from 'react-router'
 import { useAuth } from '../useAuth'
 
-const NAV_ITEMS = [{ to: '/', label: 'אירועים קרובים' }]
+const NAV_ITEMS = [
+  { to: '/', label: 'אירועים קרובים' },
+  { to: '/contacts', label: 'אנשי קשר' },
+]
 
 /** The frame of every page that needs a logged-in user. */
 export function Layout() {

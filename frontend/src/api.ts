@@ -102,4 +102,35 @@ export const api = {
 
   me: () => request<User>('GET', '/users/me'),
   updateMe: (data: Partial<Omit<User, 'id' | 'email'>>) => request<User>('PATCH', '/users/me', data),
+
+  listContacts: () => request<Contact[]>('GET', '/contacts'),
+  getContact: (id: number) => request<Contact>('GET', `/contacts/${id}`),
+  createContact: (data: ContactInput) => request<Contact>('POST', '/contacts', data),
+  updateContact: (id: number, data: Partial<ContactInput>) =>
+    request<Contact>('PATCH', `/contacts/${id}`, data),
+  deleteContact: (id: number) => request<void>('DELETE', `/contacts/${id}`),
+
+  getEvent: (id: number) => request<Event>('GET', `/events/${id}`),
+  createEvent: (data: EventInput) => request<Event>('POST', '/events', data),
+  updateEvent: (id: number, data: Partial<EventInput>) => request<Event>('PATCH', `/events/${id}`, data),
+  deleteEvent: (id: number) => request<void>('DELETE', `/events/${id}`),
+  upcomingEvents: (days = 30) => request<UpcomingEvent[]>('GET', `/events/upcoming?days=${days}`),
+}
+
+export interface ContactInput {
+  name: string
+  relation: string | null
+  notes: string | null
+}
+
+export interface EventInput {
+  contact_id: number
+  event_type: EventType
+  title: string | null
+  calendar: CalendarType
+  day: number
+  month: number
+  year: number | null
+  /** null = use the user's default reminder days */
+  reminder_days: number[] | null
 }
