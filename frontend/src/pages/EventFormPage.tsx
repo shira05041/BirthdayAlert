@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, api, errorMessage, type CalendarType, type Contact, type EventType } from '../api'
 import { ReminderPicker } from '../components/ReminderPicker'
 import { Button, Card, ErrorBox, Field } from '../components/ui'
+import { MIN_GREGORIAN_YEAR, MIN_HEBREW_YEAR, YearPicker } from '../components/YearPicker'
 import { useAuth } from '../useAuth'
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, GREGORIAN_MONTHS, HEBREW_MONTHS, hebrewNumeral } from '../format'
 
@@ -21,8 +22,6 @@ const KISLEV = 9
 // Hebrew months that always have 29 days: Iyar, Tammuz, Elul, Tevet, Adar, Adar II
 const HEBREW_29_DAY_MONTHS = [2, 4, 6, 10, 12, 13]
 
-const MIN_GREGORIAN_YEAR = 1900
-const MIN_HEBREW_YEAR = 5660
 
 function isHebrewLeapYear(year: number): boolean {
   return (7 * year + 1) % 19 < 7
@@ -49,7 +48,7 @@ function checkDate(calendar: CalendarType, day: number, month: number, year: num
   // The Hebrew year changes in the autumn, so this year is the Gregorian year + 3760 or + 3761
   const maxHebrewYear = thisYear + 3761
   if (year !== null && (year < MIN_HEBREW_YEAR || year > maxHebrewYear)) {
-    return `השנה העברית צריכה להיות בין ${MIN_HEBREW_YEAR} ל־${maxHebrewYear}. למשל 5750 עבור תש״נ.`
+    return `השנה העברית צריכה להיות בין ${hebrewNumeral(MIN_HEBREW_YEAR)} ל־${hebrewNumeral(maxHebrewYear)}.`
   }
   if (day === 30 && HEBREW_29_DAY_MONTHS.includes(month)) {
     return `בחודש ${HEBREW_MONTHS[month]} יש רק 29 ימים.`
@@ -192,11 +191,6 @@ export function EventFormPage() {
     calendar === 'hebrew'
       ? HEBREW_MONTH_ORDER.map((value) => ({ value, label: HEBREW_MONTHS[value] }))
       : GREGORIAN_MONTHS.slice(1).map((label, index) => ({ value: index + 1, label }))
-  const yearNumber = Number(year)
-  const hebrewYearPreview =
-    calendar === 'hebrew' && Number.isInteger(yearNumber) && yearNumber >= MIN_HEBREW_YEAR
-      ? hebrewNumeral(yearNumber)
-      : ''
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
@@ -290,23 +284,7 @@ export function EventFormPage() {
               </p>
             )}
 
-            <div>
-              <Field
-                label="שנה"
-                type="number"
-                inputMode="numeric"
-                dir="ltr"
-                placeholder={calendar === 'hebrew' ? '5750' : '1990'}
-                hint={
-                  calendar === 'hebrew'
-                    ? 'לא חובה. במספרים, למשל 5750 עבור תש״נ. בלי שנה לא יוצג גיל.'
-                    : 'לא חובה. בלי שנה לא יוצג גיל.'
-                }
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
-              />
-              {hebrewYearPreview && <p className="mt-1 text-sm text-slate-600">שנת {hebrewYearPreview}</p>}
-            </div>
+            <YearPicker key={calendar} calendar={calendar} value={year} onChange={setYear} />
 
             <div className="border-t border-slate-100 pt-4">
               <ReminderPicker value={reminderDays} onChange={setReminderDays} />
