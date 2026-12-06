@@ -4,6 +4,7 @@ import { useAuth } from '../useAuth'
 const NAV_ITEMS = [
   { to: '/', label: 'אירועים קרובים' },
   { to: '/contacts', label: 'אנשי קשר' },
+  { to: '/settings', label: 'הגדרות' },
 ]
 
 /** The frame of every page that needs a logged-in user. */
