@@ -10,6 +10,7 @@ Birthday Alert is a simple and efficient tool that sends automated email reminde
 
 - System design and work stages (Hebrew): [docs/PLAN.md](docs/PLAN.md)
 - Task checklist (Hebrew): [docs/TASKS.md](docs/TASKS.md)
+- Deployment guide (Hebrew): [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Project Structure
 

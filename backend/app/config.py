@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24 * 7
     cookie_secure: bool = False
 
+    # Production: send through Resend when this key is set (MAIL_FROM is then required)
+    resend_api_key: str = ""
+
+    # Development: send through SMTP (Gmail with an App Password)
     mail_server: str = "smtp.gmail.com"
     mail_port: int = 587
     mail_username: str = ""
@@ -25,6 +29,9 @@ class Settings(BaseSettings):
 
     default_timezone: str = "Asia/Jerusalem"
     default_send_hour: int = 8
+
+    # The built frontend, served by app.site (production only)
+    frontend_dir: str = "../frontend/dist"
 
 
 @lru_cache

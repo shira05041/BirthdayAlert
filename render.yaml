@@ -1,0 +1,25 @@
+# Render Blueprint: the web server (API and frontend in one service).
+# The daily reminder job runs in GitHub Actions: .github/workflows/reminders.yml
+# Step by step guide (Hebrew): docs/DEPLOY.md
+
+services:
+  - type: web
+    name: birthday-alert
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # The Neon connection string. Filled in by hand when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Jerusalem
+      - key: DEFAULT_SEND_HOUR
+        value: "8"

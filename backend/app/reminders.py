@@ -14,6 +14,7 @@ Manual run (from the backend folder):
     python -m app.reminders                    # a real run, now
     python -m app.reminders --dry-run          # only show what would be sent
     python -m app.reminders --date 2026-12-25  # treat this date as today, ignore send hours
+    python -m app.reminders --quiet            # print only counts, no email addresses
 """
 
 import argparse
@@ -149,7 +150,8 @@ def _claim_and_send(
     try:
         mailer.send(email)
     except Exception as error:  # noqa: BLE001 - one failed email must not stop the others
-        logger.exception("Failed to send reminder to %s", email.to)
+        # The event id, not the address: the job's log may be public (GitHub Actions)
+        logger.exception("Failed to send the reminder for event %s", event_id)
         db.delete(claim)
         db.commit()
         result.failed.append((email, str(error) or type(error).__name__))
@@ -173,6 +175,11 @@ def main(
         type=date.fromisoformat,
         help="treat this date (YYYY-MM-DD) as today for every user, and ignore send hours",
     )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="print only the counts and errors, without email addresses or subjects",
+    )
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -182,7 +189,10 @@ def main(
     if mailer is None and not args.dry_run:
         mailer = mailer_from_settings(get_settings())
         if mailer is None:
-            print("Mail is not configured: set MAIL_USERNAME and MAIL_PASSWORD, or use --dry-run")
+            print(
+                "Mail is not configured: set RESEND_API_KEY and MAIL_FROM,"
+                " or MAIL_USERNAME and MAIL_PASSWORD, or use --dry-run"
+            )
             return 2
     if session_factory is None:
         from app.database import SessionLocal
@@ -194,9 +204,10 @@ def main(
 
     verb = "Would send" if args.dry_run else "Sent"
     for email in result.sent:
-        print(f"{verb}: {email.to} | {email.subject}")
+        if not args.quiet:
+            print(f"{verb}: {email.to} | {email.subject}")
     for email, error in result.failed:
-        print(f"FAILED: {email.to} | {email.subject} | {error}")
+        print(f"FAILED: {error}" if args.quiet else f"FAILED: {email.to} | {email.subject} | {error}")
     print(
         f"{verb} {len(result.sent)}, already sent before {result.already_sent},"
         f" failed {len(result.failed)}"

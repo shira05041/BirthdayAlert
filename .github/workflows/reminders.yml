@@ -1,0 +1,64 @@
+# The reminder job: runs every hour and sends the emails that are due.
+# Each user gets their reminders from their own send hour on, in their own time zone.
+# A run that is late or runs twice is safe: sent reminders are logged and never sent again.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   DATABASE_URL     the Neon connection string
+#   RESEND_API_KEY   the Resend API key
+#   MAIL_FROM        the sender address, on a domain verified in Resend
+
+name: Send reminders
+
+on:
+  schedule:
+    - cron: "7 * * * *" # every hour, at minute 7 (UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show how many would be sent"
+        type: boolean
+        default: true
+      date:
+        description: "Treat this date (YYYY-MM-DD) as today, ignoring send hours. Empty = now."
+        type: string
+        default: ""
+
+# Never two runs at the same time
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Send due reminders
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RUN_DATE: ${{ inputs.date }}
+        run: |
+          # --quiet: the log does not show users' email addresses
+          args=(--quiet)
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$RUN_DATE" ]; then args+=(--date "$RUN_DATE"); fi
+          python -m app.reminders "${args[@]}"

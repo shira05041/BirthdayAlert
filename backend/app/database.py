@@ -12,11 +12,27 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_url(url: str) -> str:
+    """Use the psycopg (version 3) driver for PostgreSQL URLs.
+
+    Hosts like Neon give URLs that start with postgresql:// or postgres://. SQLAlchemy
+    reads those as psycopg2, which is not installed, so the driver is named explicitly.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
+
+
 def make_engine(url: str, **kwargs) -> Engine:
     """Create an engine. For SQLite, also turn on foreign keys (needed for ON DELETE CASCADE)."""
+    url = normalize_url(url)
     is_sqlite = url.startswith("sqlite")
     if is_sqlite:
         kwargs.setdefault("connect_args", {"check_same_thread": False})
+    else:
+        # A hosted database closes idle connections; check each one before using it
+        kwargs.setdefault("pool_pre_ping", True)
     engine = create_engine(url, **kwargs)
 
     if is_sqlite:
