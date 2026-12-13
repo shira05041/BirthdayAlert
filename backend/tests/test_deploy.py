@@ -170,3 +170,17 @@ def test_quiet_run_hides_addresses(db, engine, capsys):
     assert "Sent 1, already sent before 0, failed 1" in out
     assert "FAILED: SMTP server unavailable" in out
     assert "@example.com" not in out
+
+
+# ---------------------------------------------------------------- empty variables
+
+
+def test_empty_environment_variables_keep_defaults(monkeypatch):
+    # GitHub Actions passes a secret that is not set as an empty string
+    monkeypatch.setenv("MAIL_PORT", "")
+    monkeypatch.setenv("MAIL_SERVER", "")
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    settings = Settings(_env_file=None)
+    assert settings.mail_port == 587
+    assert settings.mail_server == "smtp.gmail.com"
+    assert settings.resend_api_key == ""

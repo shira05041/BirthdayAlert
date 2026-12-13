@@ -6,7 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # env_ignore_empty: an empty variable keeps the default (GitHub Actions passes
+    # a secret that is not set as an empty string)
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
 
     database_url: str = "sqlite:///./birthday_alert.db"
     # At least 32 characters. Development only - set a real random value in production.
@@ -16,10 +20,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24 * 7
     cookie_secure: bool = False
 
-    # Production: send through Resend when this key is set (MAIL_FROM is then required)
+    # Send through Resend when this key is set (MAIL_FROM is then required)
     resend_api_key: str = ""
 
-    # Development: send through SMTP (Gmail with an App Password)
+    # Otherwise send through SMTP: Gmail with an App Password in development,
+    # Brevo in production (MAIL_FROM must be a sender verified in Brevo)
     mail_server: str = "smtp.gmail.com"
     mail_port: int = 587
     mail_username: str = ""

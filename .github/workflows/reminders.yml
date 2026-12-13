@@ -4,8 +4,16 @@
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   DATABASE_URL     the Neon connection string
-#   RESEND_API_KEY   the Resend API key
-#   MAIL_FROM        the sender address, on a domain verified in Resend
+#   MAIL_FROM        the sender address
+#
+# Mail through Brevo (SMTP), the default:
+#   MAIL_USERNAME    the Brevo SMTP login
+#   MAIL_PASSWORD    the Brevo SMTP key
+#   MAIL_FROM is a sender verified in Brevo. The server is smtp-relay.brevo.com,
+#   port 587; repository variables MAIL_SERVER and MAIL_PORT can change them.
+#
+# Or mail through Resend, used instead whenever its key is set:
+#   RESEND_API_KEY   the Resend API key (MAIL_FROM then on a domain verified in Resend)
 
 name: Send reminders
 
@@ -52,8 +60,12 @@ jobs:
       - name: Send due reminders
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_SERVER: ${{ vars.MAIL_SERVER || 'smtp-relay.brevo.com' }}
+          MAIL_PORT: ${{ vars.MAIL_PORT || '587' }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run }}
           RUN_DATE: ${{ inputs.date }}
         run: |
