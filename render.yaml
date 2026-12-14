@@ -25,6 +25,16 @@ services:
         sync: false
       - key: COOKIE_SECURE
         value: "true"
+      # The server sends account emails (verify the email, reset the password) through Brevo.
+      # Same values as the GitHub secrets of the reminder job.
+      - key: MAIL_SERVER
+        value: smtp-relay.brevo.com
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: DEFAULT_TIMEZONE
         value: Asia/Jerusalem
       - key: DEFAULT_SEND_HOUR
