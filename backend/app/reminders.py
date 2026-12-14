@@ -83,6 +83,7 @@ def send_due_reminders(
                         user_name=user.name,
                         user_email=user.email,
                         contact_name=event.contact.name,
+                        contact_email=event.contact.email,
                         event_type=event.event_type,
                         title=event.title,
                         calendar=event.calendar,

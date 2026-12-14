@@ -15,6 +15,7 @@ export function ContactFormPage() {
 
   const [name, setName] = useState('')
   const [relation, setRelation] = useState('')
+  const [email, setEmail] = useState('')
   const [notes, setNotes] = useState('')
   const [loaded, setLoaded] = useState(!isEdit)
   const [error, setError] = useState('')
@@ -31,6 +32,7 @@ export function ContactFormPage() {
         if (cancelled) return
         setName(contact.name)
         setRelation(contact.relation ?? '')
+        setEmail(contact.email ?? '')
         setNotes(contact.notes ?? '')
         setLoaded(true)
       })
@@ -50,6 +52,7 @@ export function ContactFormPage() {
     const data = {
       name: name.trim(),
       relation: relation.trim() || null,
+      email: email.trim() || null,
       notes: notes.trim() || null,
     }
     setBusy(true)
@@ -95,6 +98,16 @@ export function ContactFormPage() {
                 <option key={option} value={option} />
               ))}
             </datalist>
+            <Field
+              label="מייל"
+              hint="לא חובה. אם ממלאים, מייל התזכורת ליום הולדת או ליום נישואין יכלול קישור לשליחת ברכה."
+              type="email"
+              dir="ltr"
+              autoComplete="off"
+              maxLength={255}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
             <TextArea
               label="הערות"
               hint="לא חובה."

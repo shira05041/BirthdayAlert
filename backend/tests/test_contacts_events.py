@@ -103,6 +103,21 @@ def test_contact_validation(dana):
     assert dana.patch(f"/contacts/{contact['id']}", json={"name": ""}).status_code == 422
 
 
+def test_contact_email(dana):
+    contact = add_contact(dana, email="  noa@example.com ")
+    assert contact["email"] == "noa@example.com"
+    assert add_contact(dana, name="Avi")["email"] is None  # not required
+    assert add_contact(dana, name="Shai", email="  ")["email"] is None  # blank = no email
+
+    url = f"/contacts/{contact['id']}"
+    assert dana.patch(url, json={"email": "noa@work.example.com"}).json()["email"] == "noa@work.example.com"
+    assert dana.patch(url, json={"email": ""}).json()["email"] is None  # an empty field clears it
+
+    assert dana.post("/contacts", json={"name": "Bad", "email": "not-an-email"}).status_code == 422
+    assert dana.post("/contacts", json={"name": "Bad", "email": 5}).status_code == 422
+    assert dana.patch(url, json={"email": "not-an-email"}).status_code == 422
+
+
 def test_delete_contact_deletes_its_events(dana, db):
     contact = add_contact(dana)
     add_event(dana, contact["id"])

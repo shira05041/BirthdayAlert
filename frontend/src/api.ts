@@ -33,6 +33,7 @@ export interface Contact {
   id: number
   name: string
   relation: string | null
+  email: string | null
   notes: string | null
   events: Event[]
 }
@@ -120,6 +121,7 @@ export const api = {
 export interface ContactInput {
   name: string
   relation: string | null
+  email: string | null
   notes: string | null
 }
 

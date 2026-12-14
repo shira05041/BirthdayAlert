@@ -28,6 +28,13 @@ def _strip_or_none(value: str | None) -> str | None:
     return value or None
 
 
+def _blank_email_to_none(value: object) -> object:
+    """Runs before the email check: an empty or blank field means "no email"."""
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
 def validate_event_fields(
     event_type: EventType,
     title: str | None,
@@ -131,9 +138,11 @@ class UserSettingsUpdate(BaseModel):
 class ContactCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     relation: str | None = Field(default=None, max_length=50)
+    email: EmailStr | None = None
     notes: str | None = Field(default=None, max_length=2000)
 
     _clean_optional = field_validator("relation", "notes")(_strip_or_none)
+    _clean_email = field_validator("email", mode="before")(_blank_email_to_none)
 
     @field_validator("name")
     @classmethod
@@ -145,13 +154,15 @@ class ContactCreate(BaseModel):
 
 
 class ContactUpdate(BaseModel):
-    """Partial update. An explicit null clears relation / notes, and is ignored for name."""
+    """Partial update. An explicit null clears relation / email / notes, and is ignored for name."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     relation: str | None = Field(default=None, max_length=50)
+    email: EmailStr | None = None
     notes: str | None = Field(default=None, max_length=2000)
 
     _clean_optional = field_validator("relation", "notes")(_strip_or_none)
+    _clean_email = field_validator("email", mode="before")(_blank_email_to_none)
 
     @field_validator("name")
     @classmethod
@@ -236,6 +247,7 @@ class ContactOut(BaseModel):
     id: int
     name: str
     relation: str | None
+    email: str | None
     notes: str | None
     events: list[EventOut]
 

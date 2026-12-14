@@ -2,11 +2,15 @@
 
 The wording avoids grammatical gender, because we do not know the contact's gender:
 "יום ההולדת ה־30 של דנה" rather than "דנה חוגגת 30".
+
+When the contact has an email address, birthday and anniversary reminders also carry
+a link that opens a ready greeting to the contact in the user's mail app (mailto).
 """
 
 from dataclasses import dataclass
 from datetime import date
 from html import escape
+from urllib.parse import quote
 
 from pyluach import dates as hdates
 
@@ -27,6 +31,42 @@ class ReminderDetails:
     occurrence_date: date
     days_before: int
     years: int | None
+    contact_email: str | None = None
+
+
+@dataclass(frozen=True)
+class Greeting:
+    to: str
+    subject: str
+    body: str
+
+    def mailto(self) -> str:
+        """A mailto link that opens this greeting, ready to send. Line breaks as CRLF (RFC 6068)."""
+        subject = quote(self.subject, safe="")
+        body = quote(self.body.replace("\n", "\r\n"), safe="")
+        return f"mailto:{quote(self.to, safe='@')}?subject={subject}&body={body}"
+
+
+def greeting(details: ReminderDetails) -> Greeting | None:
+    """A ready greeting to the contact, for birthdays and anniversaries.
+
+    None when the contact has no email, and for a yahrzeit or another event,
+    where a fixed congratulation does not fit.
+    """
+    if not details.contact_email:
+        return None
+    name = details.contact_name
+    match details.event_type:
+        case EventType.BIRTHDAY:
+            subject = "מזל טוב ליום ההולדת!"
+            wish = "שתהיה שנה טובה ומבורכת, מלאה בבריאות, בשמחה ובהצלחה."
+        case EventType.ANNIVERSARY:
+            subject = "מזל טוב ליום הנישואין!"
+            wish = "שתזכו להמשיך יחד באהבה ובשמחה, לאורך ימים ושנים טובות."
+        case _:
+            return None
+    body = f"{name}, {subject}\n{wish}\n\n{details.user_name}"
+    return Greeting(to=details.contact_email, subject=subject, body=body)
 
 
 def event_description(details: ReminderDetails) -> str:
@@ -81,16 +121,32 @@ def reminder_email(details: ReminderDetails) -> Email:
     when = when_text(details.days_before)
     headline = f"{when} {description}"
     date_line = f"בתאריך: {date_text(details)}"
-    greeting = f"שלום {details.user_name},"
+    opening = f"שלום {details.user_name},"
     footer = "המייל נשלח מ־BirthdayAlert, לפי הגדרות התזכורת שלך."
 
-    text = "\n\n".join([greeting, headline, date_line, footer]) + "\n"
+    ready_greeting = greeting(details)
+    greeting_html = ""
+    text_parts = [opening, headline, date_line]
+    if ready_greeting:
+        label = f"שליחת ברכה ל־{details.contact_name}"
+        link = ready_greeting.mailto()
+        text_parts.append(f"{label}:\n{link}")
+        greeting_html = (
+            f'\n  <p style="margin: 20px 0;"><a href="{escape(link)}" style="display: inline-block;'
+            " background: #4f46e5; color: #fff; text-decoration: none; padding: 10px 18px;"
+            f' border-radius: 8px; font-weight: bold;">{escape(label)}</a></p>'
+            '\n  <p style="color: #777; font-size: 12px;">'
+            "הקישור פותח מייל ברכה מוכן. אפשר לשנות אותו לפני השליחה.</p>"
+        )
+    text_parts.append(footer)
+
+    text = "\n\n".join(text_parts) + "\n"
     html = f"""<!doctype html>
 <html lang="he" dir="rtl">
 <body style="direction: rtl; text-align: right; font-family: Arial, sans-serif; color: #222;">
-  <p>{escape(greeting)}</p>
+  <p>{escape(opening)}</p>
   <h2 style="margin: 16px 0;">{escape(headline)}</h2>
-  <p>{escape(date_line)}</p>
+  <p>{escape(date_line)}</p>{greeting_html}
   <p style="color: #777; font-size: 12px; margin-top: 24px;">{escape(footer)}</p>
 </body>
 </html>

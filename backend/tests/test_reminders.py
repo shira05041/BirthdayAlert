@@ -1,4 +1,6 @@
 from datetime import UTC, date, datetime
+from html import escape
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from pyluach import dates as hdates
@@ -7,7 +9,13 @@ from sqlalchemy.orm import sessionmaker
 
 from app import reminders
 from app.config import Settings
-from app.email_templates import ReminderDetails, event_description, reminder_email, when_text
+from app.email_templates import (
+    ReminderDetails,
+    event_description,
+    greeting,
+    reminder_email,
+    when_text,
+)
 from app.mailer import Email, SmtpMailer, mailer_from_settings
 from app.models import CalendarType, Contact, Event, EventType, ReminderRule, ReminderSent, User
 from app.reminders import send_due_reminders
@@ -36,8 +44,8 @@ def add_user(db, email="dana@example.com", name="Dana", **fields) -> User:
     return user
 
 
-def add_event(db, user, contact_name="Noa", days=(1,), **fields) -> Event:
-    contact = Contact(user_id=user.id, name=contact_name)
+def add_event(db, user, contact_name="Noa", days=(1,), contact_email=None, **fields) -> Event:
+    contact = Contact(user_id=user.id, name=contact_name, email=contact_email)
     values = {
         "event_type": EventType.BIRTHDAY,
         "calendar": CalendarType.GREGORIAN,
@@ -124,6 +132,73 @@ def test_reminder_email_escapes_html():
     assert "<b>Noa</b>" not in email.html
     assert "&lt;b&gt;Noa&lt;/b&gt;" in email.html
     assert "<b>Noa</b>" in email.text  # plain text stays as is
+
+
+# ---------------------------------------------------------------- greeting link
+
+
+def mailto_parts(link: str) -> tuple[str, dict[str, str]]:
+    parsed = urlsplit(link)
+    assert parsed.scheme == "mailto"
+    return unquote(parsed.path), {key: value[0] for key, value in parse_qs(parsed.query).items()}
+
+
+def test_birthday_greeting():
+    ready = greeting(details(contact_email="noa@example.com"))
+    assert ready.to == "noa@example.com"
+    assert ready.subject == "מזל טוב ליום ההולדת!"
+    assert ready.body.startswith("נועה, מזל טוב ליום ההולדת!\n")
+    assert ready.body.endswith("\n\nDana")
+
+
+def test_anniversary_greeting():
+    ready = greeting(details(event_type=EventType.ANNIVERSARY, contact_email="noa@example.com"))
+    assert ready.subject == "מזל טוב ליום הנישואין!"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"contact_email": None},
+        {"contact_email": "noa@example.com", "event_type": EventType.YAHRZEIT},
+        {"contact_email": "noa@example.com", "event_type": EventType.OTHER, "title": "יום העלייה"},
+    ],
+)
+def test_no_greeting(overrides):
+    assert greeting(details(**overrides)) is None
+
+
+def test_mailto_link_round_trips():
+    ready = greeting(details(contact_name="נועה & שי", contact_email="noa+x@example.com"))
+    to, query = mailto_parts(ready.mailto())
+    assert to == "noa+x@example.com"
+    assert query["subject"] == ready.subject
+    assert query["body"] == ready.body.replace("\n", "\r\n")
+    assert " " not in ready.mailto()  # every space and line break is encoded
+
+
+def test_reminder_email_with_greeting_link():
+    email = reminder_email(details(contact_email="noa@example.com"))
+    link = greeting(details(contact_email="noa@example.com")).mailto()
+    assert "שליחת ברכה ל־נועה" in email.html
+    assert f'href="{escape(link)}"' in email.html
+    assert link in email.text
+
+
+def test_reminder_email_without_greeting_link():
+    email = reminder_email(details())
+    assert "mailto:" not in email.html
+    assert "שליחת ברכה" not in email.text
+
+
+def test_job_adds_greeting_link_from_contact_email(db):
+    user = add_user(db)
+    add_event(db, user, contact_email="noa@example.com")
+    mailer = FakeMailer()
+
+    send_due_reminders(db, mailer, now=AT_8_ISRAEL)
+
+    assert "mailto:noa@example.com?" in mailer.sent[0].html
 
 
 # ---------------------------------------------------------------- daily job
