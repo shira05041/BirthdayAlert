@@ -145,6 +145,11 @@ export function formatGregorianLong(date: Date): string {
   return `${weekdayFormat.format(date)}, ${date.getDate()} ב${GREGORIAN_MONTHS[date.getMonth() + 1]}`
 }
 
+/** e.g. "יום ראשון, כ״ה בכסלו" */
+export function formatHebrewLong(date: Date): string {
+  return `${weekdayFormat.format(date)}, ${formatHebrewDate(date)}`
+}
+
 export function formatDaysUntil(days: number): string {
   switch (days) {
     case 0:

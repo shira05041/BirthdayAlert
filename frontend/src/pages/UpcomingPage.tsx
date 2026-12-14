@@ -9,7 +9,7 @@ import {
   eventLabel,
   formatDaysUntil,
   formatGregorianLong,
-  formatHebrewDate,
+  formatHebrewLong,
   formatYears,
   parseIsoDate,
 } from '../format'
@@ -135,16 +135,9 @@ function UpcomingCard({ item }: { item: UpcomingEvent }) {
           <span className="text-slate-600">{eventLabel(event)}</span>
           {years && <span className="text-sm text-slate-500">· {years}</span>}
         </div>
-        <div className="mt-0.5 text-sm text-slate-500">
-          {event.calendar === 'hebrew' ? (
-            <>
-              <span className="text-slate-700">{formatHebrewDate(date)}</span> · {formatGregorianLong(date)}
-            </>
-          ) : (
-            <>
-              <span className="text-slate-700">{formatGregorianLong(date)}</span> · {formatHebrewDate(date)}
-            </>
-          )}
+        {/* Only the date in the event's own calendar */}
+        <div className="mt-0.5 text-sm text-slate-700">
+          {event.calendar === 'hebrew' ? formatHebrewLong(date) : formatGregorianLong(date)}
         </div>
       </div>
       <div

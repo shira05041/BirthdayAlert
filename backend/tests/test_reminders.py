@@ -121,10 +121,16 @@ def test_reminder_email_content():
     assert "יום ההולדת ה־30 של נועה" in email.html
 
 
-def test_reminder_email_shows_hebrew_date_for_hebrew_events():
-    email = reminder_email(details(calendar=CalendarType.HEBREW))
+def test_reminder_email_shows_only_the_event_calendar_date():
     hebrew = hdates.HebrewDate.from_pydate(date(2026, 12, 3)).hebrew_date_string()
-    assert f"({hebrew})" in email.text
+
+    email = reminder_email(details(calendar=CalendarType.HEBREW))
+    assert f"בתאריך: יום חמישי, {hebrew}" in email.text
+    assert "3.12.2026" not in email.text
+
+    email = reminder_email(details(calendar=CalendarType.GREGORIAN))
+    assert "בתאריך: יום חמישי, 3.12.2026" in email.text
+    assert hebrew not in email.text
 
 
 def test_reminder_email_escapes_html():

@@ -108,12 +108,15 @@ def when_text(days_before: int) -> str:
 
 
 def date_text(details: ReminderDetails) -> str:
-    """E.g. "יום רביעי, 2.12.2026", plus the Hebrew date for events in the Hebrew calendar."""
+    """The date in the event's own calendar only.
+
+    E.g. "יום רביעי, 2.12.2026" for a Gregorian event, "יום רביעי, י"ב כסלו תשפ"ז" for a Hebrew one.
+    """
     day = details.occurrence_date
-    text = f"יום {_WEEKDAYS[day.weekday()]}, {day.day}.{day.month}.{day.year}"
+    weekday = f"יום {_WEEKDAYS[day.weekday()]}"
     if details.calendar == CalendarType.HEBREW:
-        text += f" ({hdates.HebrewDate.from_pydate(day).hebrew_date_string()})"
-    return text
+        return f"{weekday}, {hdates.HebrewDate.from_pydate(day).hebrew_date_string()}"
+    return f"{weekday}, {day.day}.{day.month}.{day.year}"
 
 
 def reminder_email(details: ReminderDetails) -> Email:
