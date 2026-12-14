@@ -26,7 +26,7 @@ export function Layout() {
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <span className="text-lg font-bold">🎂 תזכורות לימי הולדת</span>
           <nav className="flex gap-1">
-            {NAV_ITEMS.map((item) => (
+            {[...NAV_ITEMS, ...(user.is_admin ? [{ to: '/admin', label: 'ניהול' }] : [])].map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

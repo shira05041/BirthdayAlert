@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.config import get_settings
 from app.database import Base
 
 
@@ -104,6 +105,15 @@ class User(Base):
     @property
     def email_verified(self) -> bool:
         return self.email_verified_at is not None
+
+    @property
+    def is_admin(self) -> bool:
+        """Admins are listed in ADMIN_EMAILS, and must have verified the email.
+
+        Without the verification, anyone could register with the admin's address first.
+        Not stored: removing an address from ADMIN_EMAILS takes effect at once.
+        """
+        return self.email_verified and self.email in get_settings().admin_email_set
 
 
 class Contact(Base):
@@ -222,3 +232,18 @@ class UserToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped[User] = relationship()
+
+
+class AdminAuditLog(Base):
+    """What admins did to user accounts. Emails are kept as text, so entries outlive deleted users."""
+
+    __tablename__ = "admin_audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    admin_email: Mapped[str] = mapped_column(String(255))
+    action: Mapped[str] = mapped_column(String(40))
+    target_user_id: Mapped[int | None] = mapped_column(Integer)
+    target_email: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

@@ -1,6 +1,6 @@
 """Request and response schemas for the API."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -125,6 +125,7 @@ class UserOut(BaseModel):
     email: str
     name: str
     email_verified: bool
+    is_admin: bool
     send_hour: int
     timezone: str
     default_reminder_days: list[int]
@@ -291,3 +292,61 @@ class UpcomingEventOut(BaseModel):
     occurrence_date: date  # the Gregorian date of the next occurrence
     days_until: int
     years: int | None  # age / years married on that date, when the year is known
+
+
+# ---------------------------------------------------------------- admin
+
+
+class AdminUserOut(BaseModel):
+    """A user as the admin sees them: account details and counts, never the contacts themselves."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    name: str
+    email_verified: bool
+    is_active: bool
+    is_admin: bool
+    created_at: datetime
+    last_login_at: datetime | None
+    contact_count: int = 0
+    event_count: int = 0
+
+
+class AdminUserPage(BaseModel):
+    items: list[AdminUserOut]
+    total: int
+
+
+class AdminStats(BaseModel):
+    users: int
+    verified: int
+    unverified: int
+    blocked: int
+    contacts: int
+    events: int
+    reminders_sent_30_days: int
+
+
+class AdminDeleteUser(BaseModel):
+    """The user's email, typed again to confirm the deletion."""
+
+    confirm_email: str = Field(max_length=255)
+
+    _email = field_validator("confirm_email")(_normalize_email)
+
+
+class AuditEntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    admin_email: str
+    action: str
+    target_email: str | None
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEntryOut]
+    total: int

@@ -14,6 +14,7 @@ export interface User {
   name: string
   /** Reminders are sent only after the email is verified */
   email_verified: boolean
+  is_admin: boolean
   send_hour: number
   timezone: string
   default_reminder_days: number[]
@@ -46,6 +47,45 @@ export interface UpcomingEvent {
   occurrence_date: string // YYYY-MM-DD, Gregorian
   days_until: number
   years: number | null
+}
+
+export type UserStatus = 'all' | 'verified' | 'unverified' | 'blocked'
+
+/** A user as the admin sees them: account details and counts only */
+export interface AdminUser {
+  id: number
+  email: string
+  name: string
+  email_verified: boolean
+  is_active: boolean
+  is_admin: boolean
+  created_at: string
+  last_login_at: string | null
+  contact_count: number
+  event_count: number
+}
+
+export interface AdminStats {
+  users: number
+  verified: number
+  unverified: number
+  blocked: number
+  contacts: number
+  events: number
+  reminders_sent_30_days: number
+}
+
+export interface AuditEntry {
+  id: number
+  created_at: string
+  admin_email: string
+  action: 'block' | 'unblock' | 'delete' | 'resend_verification' | 'send_reset'
+  target_email: string | null
+}
+
+export interface Page<T> {
+  items: T[]
+  total: number
 }
 
 // ---------------------------------------------------------------- errors
@@ -114,7 +154,7 @@ export const api = {
   logoutAll: () => request<void>('POST', '/auth/logout-all'),
 
   me: () => request<User>('GET', '/users/me'),
-  updateMe: (data: Partial<Omit<User, 'id' | 'email' | 'email_verified'>>) =>
+  updateMe: (data: Partial<Omit<User, 'id' | 'email' | 'email_verified' | 'is_admin'>>) =>
     request<User>('PATCH', '/users/me', data),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/users/me/password', { current_password, new_password }),
@@ -132,6 +172,26 @@ export const api = {
   updateEvent: (id: number, data: Partial<EventInput>) => request<Event>('PATCH', `/events/${id}`, data),
   deleteEvent: (id: number) => request<void>('DELETE', `/events/${id}`),
   upcomingEvents: (days = 30) => request<UpcomingEvent[]>('GET', `/events/upcoming?days=${days}`),
+
+  admin: {
+    users: (params: { q: string; status: UserStatus; offset: number; limit: number }) => {
+      const query = new URLSearchParams({
+        q: params.q,
+        status: params.status,
+        offset: String(params.offset),
+        limit: String(params.limit),
+      })
+      return request<Page<AdminUser>>('GET', `/admin/users?${query}`)
+    },
+    stats: () => request<AdminStats>('GET', '/admin/stats'),
+    audit: (offset = 0, limit = 50) => request<Page<AuditEntry>>('GET', `/admin/audit?offset=${offset}&limit=${limit}`),
+    block: (id: number) => request<AdminUser>('POST', `/admin/users/${id}/block`),
+    unblock: (id: number) => request<AdminUser>('POST', `/admin/users/${id}/unblock`),
+    deleteUser: (id: number, confirmEmail: string) =>
+      request<void>('DELETE', `/admin/users/${id}`, { confirm_email: confirmEmail }),
+    resendVerification: (id: number) => request<void>('POST', `/admin/users/${id}/resend-verification`),
+    sendReset: (id: number) => request<void>('POST', `/admin/users/${id}/send-reset`),
+  },
 }
 
 export interface ContactInput {

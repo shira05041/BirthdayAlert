@@ -8,6 +8,7 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from './pages/AuthPages'
+import { AdminPage } from './pages/AdminPage'
 import { ContactFormPage } from './pages/ContactFormPage'
 import { ContactsPage } from './pages/ContactsPage'
 import { EventFormPage } from './pages/EventFormPage'
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="/contacts/:contactId/events/new" element={<EventFormPage key="new" />} />
             <Route path="/events/:id/edit" element={<EventFormPage key="edit" />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -45,11 +45,18 @@ class Settings(BaseSettings):
         default="http://localhost:5173", validation_alias=AliasChoices("APP_URL", "RENDER_EXTERNAL_URL")
     )
 
+    # Admins, by email, separated by commas. An admin must also have verified the email.
+    admin_emails: str = ""
+
     default_timezone: str = "Asia/Jerusalem"
     default_send_hour: int = 8
 
     # The built frontend, served by app.site (production only)
     frontend_dir: str = "../frontend/dist"
+
+    @property
+    def admin_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.admin_emails.split(",") if e.strip())
 
     @property
     def is_production(self) -> bool:

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.routers import auth, contacts, events, users
+from app.routers import admin, auth, contacts, events, users
 
 _settings = get_settings()
 # The interactive API docs are for development only
@@ -20,6 +20,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(contacts.router)
 app.include_router(events.router)
+app.include_router(admin.router)
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
