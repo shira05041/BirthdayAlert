@@ -75,7 +75,12 @@ export function LoginPage() {
           {busy ? 'מתחברים...' : 'כניסה'}
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-600">
+      <p className="mt-4 text-center text-sm">
+        <Link to="/forgot-password" className="text-slate-600 hover:underline">
+          שכחתי סיסמה
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-slate-600">
         עוד אין לך חשבון?{' '}
         <Link to="/register" className="font-medium text-rose-600 hover:underline">
           להרשמה
@@ -223,6 +228,137 @@ export function VerifyEmailPage() {
           </Link>
         </div>
       )}
+    </AuthLayout>
+  )
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      await api.forgotPassword(email)
+      setSent(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthLayout title="שכחתי סיסמה">
+      {sent ? (
+        <p className="text-slate-700">
+          אם הכתובת רשומה במערכת, נשלח אליה קישור לבחירת סיסמה חדשה. הקישור תקף לשעה.
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Field
+            label="מייל"
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <ErrorBox>{error}</ErrorBox>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? 'שולחים...' : 'שליחת קישור'}
+          </Button>
+        </form>
+      )}
+      <p className="mt-4 text-center text-sm">
+        <Link to="/login" className="font-medium text-rose-600 hover:underline">
+          חזרה להתחברות
+        </Link>
+      </p>
+    </AuthLayout>
+  )
+}
+
+/** Opened from the link in the reset email. */
+export function ResetPasswordPage() {
+  const { setUser } = useAuth()
+  const [params] = useSearchParams()
+  const token = params.get('token') ?? ''
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState(token ? '' : 'הקישור חסר או שגוי.')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  if (done) {
+    return <Navigate to="/" replace />
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`הסיסמה צריכה להיות באורך ${MIN_PASSWORD_LENGTH} תווים לפחות.`)
+      return
+    }
+    if (password !== confirm) {
+      setError('הסיסמאות אינן זהות.')
+      return
+    }
+    setBusy(true)
+    try {
+      setUser(await api.resetPassword(token, password))
+      setDone(true)
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 400
+          ? 'הקישור כבר נוצל או שפג תוקפו. אפשר לבקש קישור חדש.'
+          : errorMessage(err),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthLayout title="בחירת סיסמה חדשה">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field
+          label="סיסמה חדשה"
+          type="password"
+          dir="ltr"
+          autoComplete="new-password"
+          required
+          maxLength={128}
+          hint={`${MIN_PASSWORD_LENGTH} תווים לפחות`}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Field
+          label="שוב את הסיסמה החדשה"
+          type="password"
+          dir="ltr"
+          autoComplete="new-password"
+          required
+          maxLength={128}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+        <ErrorBox>{error}</ErrorBox>
+        <Button type="submit" disabled={busy || !token} className="w-full">
+          {busy ? 'שומרים...' : 'שמירת הסיסמה'}
+        </Button>
+      </form>
+      <p className="mt-4 text-center text-sm">
+        <Link to="/forgot-password" className="text-slate-600 hover:underline">
+          לבקש קישור חדש
+        </Link>
+      </p>
     </AuthLayout>
   )
 }

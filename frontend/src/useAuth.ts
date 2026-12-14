@@ -10,7 +10,7 @@ export interface AuthState {
   logout: () => Promise<void>
   /** Log out on every device, this one included */
   logoutAll: () => Promise<void>
-  setUser: (user: User) => void
+  setUser: (user: User | null) => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

@@ -11,7 +11,15 @@ from app import models  # noqa: F401  (registers all models on Base.metadata)
 from app.database import Base, get_db, make_engine
 from app.main import app
 from app.notifications import get_mailer
+from app.rate_limit import ALL_LIMITERS
 from tests.helpers import Outbox
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits() -> Iterator[None]:
+    yield
+    for limiter in ALL_LIMITERS:
+        limiter.reset()
 
 
 @pytest.fixture(autouse=True)

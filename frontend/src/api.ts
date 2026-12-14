@@ -75,6 +75,8 @@ export function errorMessage(error: unknown): string {
       return 'הפריט לא נמצא. אולי הוא נמחק.'
     case 422:
       return 'חלק מהפרטים לא תקינים. כדאי לבדוק את הטופס.'
+    case 429:
+      return 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד כמה דקות.'
     default:
       return 'משהו השתבש בשרת. כדאי לנסות שוב.'
   }
@@ -104,12 +106,19 @@ export const api = {
     request<{ detail: string }>('POST', '/auth/register', data),
   verifyEmail: (token: string) => request<User>('POST', '/auth/verify-email', { token }),
   resendVerification: () => request<void>('POST', '/auth/resend-verification'),
+  forgotPassword: (email: string) => request<{ detail: string }>('POST', '/auth/forgot-password', { email }),
+  resetPassword: (token: string, password: string) =>
+    request<User>('POST', '/auth/reset-password', { token, password }),
   login: (data: { email: string; password: string }) => request<User>('POST', '/auth/login', data),
   logout: () => request<void>('POST', '/auth/logout'),
   logoutAll: () => request<void>('POST', '/auth/logout-all'),
 
   me: () => request<User>('GET', '/users/me'),
-  updateMe: (data: Partial<Omit<User, 'id' | 'email'>>) => request<User>('PATCH', '/users/me', data),
+  updateMe: (data: Partial<Omit<User, 'id' | 'email' | 'email_verified'>>) =>
+    request<User>('PATCH', '/users/me', data),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>('POST', '/users/me/password', { current_password, new_password }),
+  deleteMe: (password: string) => request<void>('DELETE', '/users/me', { password }),
 
   listContacts: () => request<Contact[]>('GET', '/contacts'),
   getContact: (id: number) => request<Contact>('GET', `/contacts/${id}`),

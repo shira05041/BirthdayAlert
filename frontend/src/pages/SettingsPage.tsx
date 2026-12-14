@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
+import { AccountSecurity } from '../components/AccountSecurity'
 import { ReminderPicker } from '../components/ReminderPicker'
 import { Button, Card, ErrorBox, Field } from '../components/ui'
 import { useAuth } from '../useAuth'
@@ -25,7 +26,7 @@ function hourLabel(hour: number): string {
 }
 
 export function SettingsPage() {
-  const { user, setUser, logoutAll } = useAuth()
+  const { user, setUser } = useAuth()
   // Layout only renders this page for a logged-in user
   const current = user!
 
@@ -36,7 +37,6 @@ export function SettingsPage() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [securityError, setSecurityError] = useState('')
 
   const timezones = TIMEZONES.some((zone) => zone.value === current.timezone)
     ? TIMEZONES
@@ -64,18 +64,6 @@ export function SettingsPage() {
       setError(errorMessage(err))
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function handleLogoutAll() {
-    if (!window.confirm('להתנתק מכל המכשירים? צריך יהיה להתחבר מחדש גם כאן.')) {
-      return
-    }
-    setSecurityError('')
-    try {
-      await logoutAll()
-    } catch (err) {
-      setSecurityError(errorMessage(err))
     }
   }
 
@@ -163,18 +151,7 @@ export function SettingsPage() {
         </form>
       </Card>
 
-      <Card>
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold">אבטחה</h2>
-          <p className="text-sm text-slate-600">
-            התחברת ממחשב או טלפון שאינם שלך? אפשר לנתק את כל ההתחברויות בבת אחת.
-          </p>
-          <ErrorBox>{securityError}</ErrorBox>
-          <Button type="button" variant="secondary" onClick={handleLogoutAll}>
-            התנתקות מכל המכשירים
-          </Button>
-        </div>
-      </Card>
+      <AccountSecurity />
     </div>
   )
 }

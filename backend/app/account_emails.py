@@ -1,4 +1,4 @@
-"""Account emails, in Hebrew: verify the email address, and "you already have an account"."""
+"""Account emails, in Hebrew: verify the email, "you already have an account", reset the password."""
 
 from html import escape
 from urllib.parse import urlencode
@@ -49,4 +49,15 @@ def already_registered_email(to: str, name: str) -> Email:
         app_link("/login"),
         "כניסה לחשבון",
         "לא ניסית להירשם? אפשר להתעלם מהמייל הזה. החשבון שלך לא השתנה.",
+    )
+
+
+def reset_password_email(to: str, name: str, token: str) -> Email:
+    return _email(
+        to,
+        "איפוס סיסמה",
+        [f"שלום {name},", "התקבלה בקשה לאיפוס הסיסמה לחשבון שלך."],
+        app_link("/reset-password", token=token),
+        "בחירת סיסמה חדשה",
+        "הקישור תקף לשעה אחת. לא ביקשת? אפשר להתעלם מהמייל הזה. הסיסמה לא תשתנה.",
     )
