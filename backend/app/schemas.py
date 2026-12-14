@@ -86,12 +86,23 @@ class UserLogin(BaseModel):
     _email = field_validator("email")(_normalize_email)
 
 
+class Message(BaseModel):
+    detail: str
+
+
+class TokenIn(BaseModel):
+    """A one-time token from a link in an email."""
+
+    token: str = Field(min_length=1, max_length=200)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     email: str
     name: str
+    email_verified: bool
     send_hour: int
     timezone: str
     default_reminder_days: list[int]

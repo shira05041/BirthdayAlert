@@ -48,6 +48,6 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
         raise not_authenticated
     user = db.get(User, claims.user_id)
     # A raised token_version (password change, "log out everywhere") revokes older tokens
-    if user is None or claims.version != user.token_version:
+    if user is None or claims.version != user.token_version or not user.is_active:
         raise not_authenticated
     return user

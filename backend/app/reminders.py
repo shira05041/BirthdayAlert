@@ -67,7 +67,9 @@ def send_due_reminders(
     now = now or datetime.now(UTC)
     result = RunResult()
 
-    for user in list(db.scalars(select(User).order_by(User.id))):
+    # Only users who confirmed their email and are not blocked
+    recipients = select(User).where(User.email_verified_at.is_not(None), User.is_active).order_by(User.id)
+    for user in list(db.scalars(recipients)):
         user_today = today
         if user_today is None:
             local_now = now.astimezone(_user_zone(user))

@@ -13,6 +13,7 @@ from app.database import get_db, normalize_url
 from app.mailer import Email, ResendError, ResendMailer, SmtpMailer, mailer_from_settings
 from app.main import app as api
 from app.site import create_site
+from tests.helpers import signup
 from tests.test_reminders import FakeMailer, add_event, add_user
 
 EMAIL = Email(to="dana@example.com", subject="תזכורת", text="שלום", html="<p>שלום</p>")
@@ -101,7 +102,7 @@ def test_resend_needs_a_sender():
 
 
 @pytest.fixture
-def site_client(engine, tmp_path):
+def site_client(engine, tmp_path, outbox):
     (tmp_path / "index.html").write_text("<!doctype html><title>app</title>", encoding="utf-8")
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "main.js").write_text("console.log(1)", encoding="utf-8")
@@ -116,16 +117,14 @@ def site_client(engine, tmp_path):
 
     api.dependency_overrides[get_db] = override_get_db
     with TestClient(create_site(tmp_path)) as client:
+        client.outbox = outbox
         yield client
-    api.dependency_overrides.clear()
+    api.dependency_overrides.pop(get_db, None)
 
 
 def test_site_serves_the_api_under_api(site_client):
     assert site_client.get("/api/health").json() == {"status": "ok"}
-    response = site_client.post(
-        "/api/auth/register", json={"email": "dana@example.com", "password": "secret123", "name": "Dana"}
-    )
-    assert response.status_code == 201
+    signup(site_client, {"email": "dana@example.com", "password": "secret123", "name": "Dana"}, prefix="/api")
     assert site_client.get("/api/users/me").json()["email"] == "dana@example.com"
 
 

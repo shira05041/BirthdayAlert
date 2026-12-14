@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.auth import COOKIE_NAME
 from app.config import get_settings
 from app.models import User
+from tests import helpers
 from app.security import (
     create_access_token,
     decode_access_token,
@@ -18,6 +19,11 @@ DANA = {"email": "Dana@Example.com", "password": "secret-pass-1", "name": "Dana"
 
 def register(client, **overrides):
     return client.post("/auth/register", json={**DANA, **overrides})
+
+
+def signup(client, **overrides):
+    """Register and verify: logged in."""
+    return helpers.signup(client, {**DANA, **overrides})
 
 
 # --- password hashing and tokens ---
@@ -72,12 +78,32 @@ def test_tampered_or_expired_token_is_rejected():
 # --- register ---
 
 
-def test_register_creates_user_and_logs_in(client, db):
+def test_register_creates_unverified_user_and_sends_link(client, db, outbox):
     response = register(client)
-    assert response.status_code == 201
+    assert response.status_code == 202
+    assert COOKIE_NAME not in response.cookies  # logged in only after the link
+    assert client.get("/users/me").status_code == 401
+
+    user = db.scalars(select(User)).one()
+    assert user.email == "dana@example.com"  # stored in lower case
+    assert user.email_verified_at is None
+    assert verify_password(user.password_hash, DANA["password"])
+
+    [email] = outbox.to("dana@example.com")
+    assert email.subject == "אימות כתובת המייל"
+    assert "http://localhost:5173/verify-email?token=" in email.text
+
+
+def test_verification_link_verifies_and_logs_in(client, db, outbox):
+    register(client)
+    token = outbox.last_token("dana@example.com")
+
+    response = client.post("/auth/verify-email", json={"token": token})
+    assert response.status_code == 200
     body = response.json()
-    assert body["email"] == "dana@example.com"  # stored in lower case
+    assert body["email"] == "dana@example.com"
     assert body["name"] == "Dana"
+    assert body["email_verified"] is True
     assert body["send_hour"] == 8
     assert body["timezone"] == "Asia/Jerusalem"
     assert body["default_reminder_days"] == [1, 7]
@@ -87,18 +113,76 @@ def test_register_creates_user_and_logs_in(client, db):
     assert cookie.startswith(f"{COOKIE_NAME}=")
     assert "HttpOnly" in cookie
     assert "samesite=lax" in cookie.lower()
+    assert client.get("/users/me").json()["email_verified"] is True
 
+    # The link works once
+    client.cookies.clear()
+    assert client.post("/auth/verify-email", json={"token": token}).status_code == 400
+
+
+def test_bad_or_expired_verification_link(client, db, outbox):
+    from app.models import UserToken
+
+    assert client.post("/auth/verify-email", json={"token": "nonsense"}).status_code == 400
+
+    register(client)
+    token = outbox.last_token("dana@example.com")
+    row = db.scalars(select(UserToken)).one()
+    row.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+    assert client.post("/auth/verify-email", json={"token": token}).status_code == 400
+    assert db.scalars(select(User)).one().email_verified_at is None
+
+
+def test_register_existing_email_looks_the_same(client, outbox):
+    first = register(client)
+    second = register(client, email="DANA@example.com", name="Someone else")
+    assert second.status_code == first.status_code == 202
+    assert second.json() == first.json()
+
+    verification, notice = outbox.to("dana@example.com")
+    assert notice.subject == "כבר יש לך חשבון"
+    assert "token=" not in notice.text
+    assert "שלום Dana" in notice.text  # the real owner's name, not the one typed
+
+
+def test_unverified_user_can_log_in_and_resend_the_link(client, outbox):
+    register(client)
+    first = outbox.last_token("dana@example.com")
+    login = client.post("/auth/login", json={"email": DANA["email"], "password": DANA["password"]})
+    assert login.status_code == 200
+    assert login.json()["email_verified"] is False
+
+    assert client.post("/auth/resend-verification").status_code == 204
+    second = outbox.last_token("dana@example.com")
+    assert second != first
+    # Only the newest link works
+    assert client.post("/auth/verify-email", json={"token": first}).status_code == 400
+    assert client.post("/auth/verify-email", json={"token": second}).status_code == 200
+
+    # Already verified: nothing more is sent
+    sent = len(outbox)
+    assert client.post("/auth/resend-verification").status_code == 204
+    assert len(outbox) == sent
+
+
+def test_resend_needs_login(client):
+    assert client.post("/auth/resend-verification").status_code == 401
+
+
+def test_blocked_user_cannot_log_in_or_use_old_cookie(client, db):
+    signup(client)
     user = db.scalars(select(User)).one()
-    assert user.password_hash != DANA["password"]
-    assert verify_password(user.password_hash, DANA["password"])
+    user.is_active = False
+    db.commit()
 
-    assert client.get("/users/me").status_code == 200
-
-
-def test_register_duplicate_email_rejected(client):
-    assert register(client).status_code == 201
-    response = register(client, email="DANA@example.com")
-    assert response.status_code == 409
+    assert client.get("/users/me").status_code == 401
+    client.cookies.clear()
+    response = client.post("/auth/login", json={"email": DANA["email"], "password": DANA["password"]})
+    assert response.status_code == 403
+    # A wrong password does not reveal that the account is blocked
+    response = client.post("/auth/login", json={"email": DANA["email"], "password": "wrong-pass-1"})
+    assert response.status_code == 401
 
 
 def test_register_validation(client):
@@ -110,8 +194,8 @@ def test_register_validation(client):
 # --- login ---
 
 
-def test_login_success(client):
-    register(client)
+def test_login_success(client, db):
+    signup(client)
     client.cookies.clear()
 
     response = client.post(
@@ -121,10 +205,11 @@ def test_login_success(client):
     assert response.json()["email"] == "dana@example.com"
     assert COOKIE_NAME in response.cookies
     assert client.get("/users/me").status_code == 200
+    assert db.scalars(select(User)).one().last_login_at is not None
 
 
 def test_login_wrong_password_or_unknown_email(client):
-    register(client)
+    signup(client)
     client.cookies.clear()
 
     wrong_password = client.post(
@@ -144,7 +229,7 @@ def test_login_wrong_password_or_unknown_email(client):
 
 
 def test_logout_clears_cookie(client):
-    register(client)
+    signup(client)
     response = client.post("/auth/logout")
     assert response.status_code == 204
     assert COOKIE_NAME not in client.cookies
@@ -159,7 +244,7 @@ def test_protected_endpoint_requires_valid_cookie(client):
 
 
 def test_token_of_deleted_user_is_rejected(client, db):
-    register(client)
+    signup(client)
     db.delete(db.scalars(select(User)).one())
     db.commit()
     assert client.get("/users/me").status_code == 401
@@ -169,7 +254,7 @@ def test_token_of_deleted_user_is_rejected(client, db):
 
 
 def test_update_settings(client):
-    register(client)
+    signup(client)
     response = client.patch(
         "/users/me",
         json={"send_hour": 20, "timezone": "Europe/London", "default_reminder_days": [7, 0, 7]},
@@ -185,7 +270,7 @@ def test_update_settings(client):
 
 
 def test_update_settings_validation(client):
-    register(client)
+    signup(client)
     assert client.patch("/users/me", json={"send_hour": 24}).status_code == 422
     assert client.patch("/users/me", json={"timezone": "Mars/Olympus"}).status_code == 422
     assert client.patch("/users/me", json={"default_reminder_days": [-1]}).status_code == 422
@@ -201,7 +286,7 @@ def test_update_settings_requires_login(client):
 
 
 def test_logout_all_revokes_tokens_on_other_devices(client):
-    register(client)
+    signup(client)
     other_device = client.cookies.get(COOKIE_NAME)
 
     response = client.post("/auth/logout-all")

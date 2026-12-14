@@ -12,6 +12,8 @@ export interface User {
   id: number
   email: string
   name: string
+  /** Reminders are sent only after the email is verified */
+  email_verified: boolean
   send_hour: number
   timezone: string
   default_reminder_days: number[]
@@ -67,6 +69,8 @@ export function errorMessage(error: unknown): string {
   switch (error.status) {
     case 401:
       return 'צריך להתחבר מחדש.'
+    case 403:
+      return 'החשבון חסום. אפשר לפנות למנהל המערכת.'
     case 404:
       return 'הפריט לא נמצא. אולי הוא נמחק.'
     case 422:
@@ -97,7 +101,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   register: (data: { email: string; password: string; name: string }) =>
-    request<User>('POST', '/auth/register', data),
+    request<{ detail: string }>('POST', '/auth/register', data),
+  verifyEmail: (token: string) => request<User>('POST', '/auth/verify-email', { token }),
+  resendVerification: () => request<void>('POST', '/auth/resend-verification'),
   login: (data: { email: string; password: string }) => request<User>('POST', '/auth/login', data),
   logout: () => request<void>('POST', '/auth/logout'),
   logoutAll: () => request<void>('POST', '/auth/logout-all'),

@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth'
 import { Layout } from './components/Layout'
-import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { LoginPage, RegisterPage, VerifyEmailPage } from './pages/AuthPages'
 import { ContactFormPage } from './pages/ContactFormPage'
 import { ContactsPage } from './pages/ContactsPage'
 import { EventFormPage } from './pages/EventFormPage'
@@ -15,6 +15,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route element={<Layout />}>
             <Route path="/" element={<UpcomingPage />} />
             <Route path="/contacts" element={<ContactsPage />} />

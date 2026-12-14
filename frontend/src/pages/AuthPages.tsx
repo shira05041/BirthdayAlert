@@ -1,12 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate } from 'react-router'
-import { ApiError, errorMessage } from '../api'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router'
+import { ApiError, api, errorMessage } from '../api'
 import { useAuth } from '../useAuth'
 import { Button, Card, ErrorBox, Field } from '../components/ui'
 
 const MIN_PASSWORD_LENGTH = 8
 
-function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
+export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
@@ -92,9 +92,24 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sentTo, setSentTo] = useState('')
 
   if (user) {
     return <Navigate to="/" replace />
+  }
+
+  if (sentTo) {
+    return (
+      <AuthLayout title="כמעט סיימנו">
+        <div className="space-y-3 text-slate-700">
+          <p>שלחנו קישור לאימות לכתובת:</p>
+          <p dir="ltr" className="text-end font-medium">
+            {sentTo}
+          </p>
+          <p>יש ללחוץ על הקישור במייל כדי להיכנס. כדאי לבדוק גם בתיקיית הספאם.</p>
+        </div>
+      </AuthLayout>
+    )
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -107,8 +122,9 @@ export function RegisterPage() {
     setBusy(true)
     try {
       await register(email, password, name)
+      setSentTo(email.trim())
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 409 ? 'המייל הזה כבר רשום. אפשר להתחבר.' : errorMessage(err))
+      setError(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -156,6 +172,57 @@ export function RegisterPage() {
           להתחברות
         </Link>
       </p>
+    </AuthLayout>
+  )
+}
+
+/** Opened from the link in the verification email: confirms the email and logs in. */
+export function VerifyEmailPage() {
+  const { setUser } = useAuth()
+  const [params] = useSearchParams()
+  const token = params.get('token') ?? ''
+  const [status, setStatus] = useState<'working' | 'done' | 'failed'>(token ? 'working' : 'failed')
+  const [error, setError] = useState(token ? '' : 'הקישור חסר או שגוי.')
+  // A token works once; React may run the effect twice in development
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (!token || started.current) {
+      return
+    }
+    started.current = true
+    api
+      .verifyEmail(token)
+      .then((verified) => {
+        setUser(verified)
+        setStatus('done')
+      })
+      .catch((err) => {
+        setStatus('failed')
+        setError(
+          err instanceof ApiError && err.status === 400
+            ? 'הקישור כבר נוצל או שפג תוקפו. אפשר להתחבר ולבקש קישור חדש.'
+            : errorMessage(err),
+        )
+      })
+  }, [token, setUser])
+
+  if (status === 'done') {
+    return <Navigate to="/" replace />
+  }
+
+  return (
+    <AuthLayout title="אימות המייל">
+      {status === 'working' ? (
+        <p className="text-slate-600">מאמתים...</p>
+      ) : (
+        <div className="space-y-4">
+          <ErrorBox>{error}</ErrorBox>
+          <Link to="/login" className="block text-center font-medium text-rose-600 hover:underline">
+            להתחברות
+          </Link>
+        </div>
+      )}
     </AuthLayout>
   )
 }

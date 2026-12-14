@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { NavLink, Navigate, Outlet } from 'react-router'
+import { api, errorMessage } from '../api'
 import { useAuth } from '../useAuth'
 
 const NAV_ITEMS = [
@@ -48,8 +50,43 @@ export function Layout() {
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-4 py-6">
+        {!user.email_verified && <VerifyEmailBanner />}
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+/** Shown until the email is verified: no reminders are sent before that. */
+function VerifyEmailBanner() {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const [error, setError] = useState('')
+
+  async function resend() {
+    setState('sending')
+    setError('')
+    try {
+      await api.resendVerification()
+      setState('sent')
+    } catch (err) {
+      setError(errorMessage(err))
+      setState('idle')
+    }
+  }
+
+  return (
+    <div role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      <p>
+        כתובת המייל עוד לא אומתה. עד לאימות לא יישלחו תזכורות.{' '}
+        {state === 'sent' ? (
+          <span className="font-medium">נשלח קישור חדש.</span>
+        ) : (
+          <button onClick={resend} disabled={state === 'sending'} className="font-medium underline">
+            {state === 'sending' ? 'שולחים...' : 'לשלוח שוב את הקישור'}
+          </button>
+        )}
+      </p>
+      {error && <p className="mt-1 text-red-700">{error}</p>}
     </div>
   )
 }

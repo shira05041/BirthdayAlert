@@ -24,7 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const register = useCallback(async (email: string, password: string, name: string) => {
-    setUser(await api.register({ email, password, name }))
+    // No login yet: the user gets a verification link by email
+    await api.register({ email, password, name })
   }, [])
 
   const logout = useCallback(async () => {

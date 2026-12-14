@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET_KEY = "dev-only-secret-key-change-me-in-production"
@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     mail_password: str = ""
     mail_from: str = ""
     mail_from_name: str = "BirthdayAlert"
+
+    # The site's address, for links in emails (verify the email, reset the password).
+    # On Render it comes from RENDER_EXTERNAL_URL, which Render sets by itself.
+    app_url: str = Field(
+        default="http://localhost:5173", validation_alias=AliasChoices("APP_URL", "RENDER_EXTERNAL_URL")
+    )
 
     default_timezone: str = "Asia/Jerusalem"
     default_send_hour: int = 8

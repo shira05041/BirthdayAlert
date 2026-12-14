@@ -10,6 +10,17 @@ from sqlalchemy.pool import StaticPool
 from app import models  # noqa: F401  (registers all models on Base.metadata)
 from app.database import Base, get_db, make_engine
 from app.main import app
+from app.notifications import get_mailer
+from tests.helpers import Outbox
+
+
+@pytest.fixture(autouse=True)
+def outbox() -> Iterator[Outbox]:
+    """Account emails go here, never to a real mail server."""
+    box = Outbox()
+    app.dependency_overrides[get_mailer] = lambda: box
+    yield box
+    app.dependency_overrides.pop(get_mailer, None)
 
 
 @pytest.fixture
@@ -31,7 +42,7 @@ def db(engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(engine) -> Iterator[TestClient]:
+def client(engine, outbox) -> Iterator[TestClient]:
     TestSession = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
     def override_get_db():
@@ -43,5 +54,6 @@ def client(engine) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
+        test_client.outbox = outbox
         yield test_client
-    app.dependency_overrides.clear()
+    app.dependency_overrides.pop(get_db, None)

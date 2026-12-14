@@ -5,6 +5,7 @@ export interface AuthState {
   /** undefined while checking, null when logged out */
   user: User | null | undefined
   login: (email: string, password: string) => Promise<void>
+  /** Sends a verification link; the user is logged in when it is opened */
   register: (email: string, password: string, name: string) => Promise<void>
   logout: () => Promise<void>
   /** Log out on every device, this one included */

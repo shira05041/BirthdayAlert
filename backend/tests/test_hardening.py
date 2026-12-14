@@ -24,6 +24,13 @@ def test_production_accepts_a_strong_secret_key():
     assert settings.is_production
 
 
+def test_app_url_falls_back_to_render_external_url(monkeypatch):
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://alerts.onrender.com")
+    assert Settings(_env_file=None).app_url == "https://alerts.onrender.com"
+    monkeypatch.setenv("APP_URL", "https://alerts.example")
+    assert Settings(_env_file=None).app_url == "https://alerts.example"
+
+
 def test_development_allows_the_dev_secret_key():
     settings = Settings(_env_file=None)
     assert settings.secret_key == DEV_SECRET_KEY
@@ -72,7 +79,7 @@ def test_cross_site_post_is_blocked(client):
 def test_same_site_post_is_allowed(client):
     # TestClient sends Host: testserver
     response = client.post("/auth/register", json=DANA, headers={"Origin": "http://testserver"})
-    assert response.status_code == 201
+    assert response.status_code == 202
 
 
 def test_forwarded_host_is_accepted(client):
@@ -81,7 +88,7 @@ def test_forwarded_host_is_accepted(client):
         json=DANA,
         headers={"Origin": "https://alerts.example", "X-Forwarded-Host": "alerts.example"},
     )
-    assert response.status_code == 201
+    assert response.status_code == 202
 
 
 def test_cross_site_get_is_not_blocked(client):

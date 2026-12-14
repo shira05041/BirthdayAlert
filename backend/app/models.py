@@ -16,6 +16,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -27,6 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -87,6 +89,10 @@ class User(Base):
     default_reminder_days: Mapped[list[int]] = mapped_column(JSON, default=lambda: [1, 7])
     # Part of every login token. Raising it logs the user out on every device.
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Reminders go only to users who confirmed their email and are not blocked
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     contacts: Mapped[list["Contact"]] = relationship(
@@ -94,6 +100,10 @@ class User(Base):
     )
 
     __table_args__ = (CheckConstraint("send_hour BETWEEN 0 AND 23", name="ck_users_send_hour"),)
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
 
 class Contact(Base):
@@ -188,3 +198,27 @@ class ReminderSent(Base):
             "event_id", "occurrence_date", "days_before", name="uq_reminders_sent_occurrence"
         ),
     )
+
+
+class TokenPurpose(StrEnum):
+    VERIFY_EMAIL = "verify_email"
+    RESET_PASSWORD = "reset_password"
+
+
+class UserToken(Base):
+    """A one-time link sent by email (verify the address, reset the password).
+
+    Only a SHA-256 hash of the token is stored, so a leaked database gives no working links.
+    """
+
+    __tablename__ = "user_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[TokenPurpose] = mapped_column(_enum_column(TokenPurpose, "token_purpose"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship()

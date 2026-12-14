@@ -38,6 +38,7 @@ class FakeMailer:
 
 
 def add_user(db, email="dana@example.com", name="Dana", **fields) -> User:
+    fields.setdefault("email_verified_at", datetime(2026, 1, 1, tzinfo=UTC))
     user = User(email=email, password_hash="x", name=name, **fields)
     db.add(user)
     db.commit()
@@ -222,6 +223,17 @@ def test_sends_due_reminder_and_logs_it(db):
     assert result.sent == mailer.sent
     log = db.scalars(select(ReminderSent)).one()
     assert (log.event_id, log.occurrence_date, log.days_before) == (event.id, date(2026, 12, 3), 1)
+
+
+def test_no_reminders_for_unverified_or_blocked_users(db):
+    add_event(db, add_user(db, email="unverified@example.com", email_verified_at=None))
+    add_event(db, add_user(db, email="blocked@example.com", is_active=False))
+    add_event(db, add_user(db, email="ok@example.com"))
+    mailer = FakeMailer()
+
+    send_due_reminders(db, mailer, now=AT_8_ISRAEL)
+
+    assert [e.to for e in mailer.sent] == ["ok@example.com"]
 
 
 def test_second_run_does_not_send_again(db):

@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.main import app
 from app.models import Event, HebrewMonth, ReminderRule
 from app.routers.events import get_today
+from tests.helpers import signup
 
 DANA = {"email": "dana@example.com", "password": "secret-pass-1", "name": "Dana"}
 YOSSI = {"email": "yossi@example.com", "password": "secret-pass-2", "name": "Yossi"}
@@ -14,7 +15,7 @@ YOSSI = {"email": "yossi@example.com", "password": "secret-pass-2", "name": "Yos
 
 @pytest.fixture
 def dana(client):
-    assert client.post("/auth/register", json=DANA).status_code == 201
+    signup(client, DANA)
     return client
 
 
@@ -22,7 +23,8 @@ def dana(client):
 def yossi(client):
     """A second logged-in user, with its own cookies (shares the test database)."""
     with TestClient(app) as other:
-        assert other.post("/auth/register", json=YOSSI).status_code == 201
+        other.outbox = client.outbox
+        signup(other, YOSSI)
         yield other
 
 
