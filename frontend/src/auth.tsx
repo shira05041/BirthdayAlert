@@ -32,8 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const logoutAll = useCallback(async () => {
+    await api.logoutAll()
+    setUser(null)
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, setUser }}>
+    <AuthContext.Provider value={{ user, login, register, logout, logoutAll, setUser }}>
       {children}
     </AuthContext.Provider>
   )

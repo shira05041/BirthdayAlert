@@ -36,7 +36,18 @@ def test_verify_password_with_broken_hash_returns_false():
 
 
 def test_token_roundtrip():
-    assert decode_access_token(create_access_token(42)) == 42
+    claims = decode_access_token(create_access_token(42, 3))
+    assert (claims.user_id, claims.version) == (42, 3)
+
+
+def test_token_without_version_counts_as_version_0():
+    """Tokens issued before versions existed keep working."""
+    old = jwt.encode(
+        {"sub": "42", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        get_settings().secret_key,
+        algorithm="HS256",
+    )
+    assert decode_access_token(old).version == 0
 
 
 def test_tampered_or_expired_token_is_rejected():
@@ -184,3 +195,29 @@ def test_update_settings_validation(client):
 
 def test_update_settings_requires_login(client):
     assert client.patch("/users/me", json={"send_hour": 9}).status_code == 401
+
+
+# --- log out everywhere ---
+
+
+def test_logout_all_revokes_tokens_on_other_devices(client):
+    register(client)
+    other_device = client.cookies.get(COOKIE_NAME)
+
+    response = client.post("/auth/logout-all")
+    assert response.status_code == 204
+    assert COOKIE_NAME not in client.cookies
+    assert client.get("/users/me").status_code == 401
+
+    client.cookies.set(COOKIE_NAME, other_device)
+    assert client.get("/users/me").status_code == 401
+
+    # Logging in again works and gives a token with the new version
+    client.cookies.clear()
+    login = client.post("/auth/login", json={"email": DANA["email"], "password": DANA["password"]})
+    assert login.status_code == 200
+    assert client.get("/users/me").status_code == 200
+
+
+def test_logout_all_needs_login(client):
+    assert client.post("/auth/logout-all").status_code == 401

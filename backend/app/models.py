@@ -85,6 +85,8 @@ class User(Base):
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Jerusalem")
     # Reminder days used for new events, e.g. [0, 1, 7] = on the day, a day before, a week before
     default_reminder_days: Mapped[list[int]] = mapped_column(JSON, default=lambda: [1, 7])
+    # Part of every login token. Raising it logs the user out on every device.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     contacts: Mapped[list["Contact"]] = relationship(

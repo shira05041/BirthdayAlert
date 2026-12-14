@@ -100,6 +100,7 @@ export const api = {
     request<User>('POST', '/auth/register', data),
   login: (data: { email: string; password: string }) => request<User>('POST', '/auth/login', data),
   logout: () => request<void>('POST', '/auth/logout'),
+  logoutAll: () => request<void>('POST', '/auth/logout-all'),
 
   me: () => request<User>('GET', '/users/me'),
   updateMe: (data: Partial<Omit<User, 'id' | 'email'>>) => request<User>('PATCH', '/users/me', data),

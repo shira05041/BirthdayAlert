@@ -1,11 +1,11 @@
-"""Register, log in and log out."""
+"""Register, log in and log out (on this device or on all of them)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import clear_login_cookie, set_login_cookie
+from app.auth import clear_login_cookie, get_current_user, set_login_cookie
 from app.config import get_settings
 from app.database import get_db
 from app.models import User
@@ -64,4 +64,14 @@ def login(data: UserLogin, response: Response, db: Session = Depends(get_db)) ->
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(response: Response) -> None:
+    clear_login_cookie(response)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_all(
+    response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> None:
+    """Log out on every device: tokens issued before this call stop working."""
+    user.token_version += 1
+    db.commit()
     clear_login_cookie(response)

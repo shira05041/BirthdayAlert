@@ -15,7 +15,7 @@ def set_login_cookie(response: Response, user: User) -> None:
     settings = get_settings()
     response.set_cookie(
         key=COOKIE_NAME,
-        value=create_access_token(user.id),
+        value=create_access_token(user.id, user.token_version),
         max_age=settings.access_token_expire_minutes * 60,
         httponly=True,  # not readable from JavaScript
         secure=settings.cookie_secure,
@@ -43,10 +43,11 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise not_authenticated
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_access_token(token)
+    if claims is None:
         raise not_authenticated
-    user = db.get(User, user_id)
-    if user is None:
+    user = db.get(User, claims.user_id)
+    # A raised token_version (password change, "log out everywhere") revokes older tokens
+    if user is None or claims.version != user.token_version:
         raise not_authenticated
     return user

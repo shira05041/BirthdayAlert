@@ -1,8 +1,12 @@
 """Application settings, read from environment variables or a .env file."""
 
 from functools import lru_cache
+from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_SECRET_KEY = "dev-only-secret-key-change-me-in-production"
 
 
 class Settings(BaseSettings):
@@ -12,9 +16,12 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
     )
 
+    # production: turns off the API docs and refuses to start with a weak SECRET_KEY
+    environment: Literal["development", "production"] = "development"
+
     database_url: str = "sqlite:///./birthday_alert.db"
     # At least 32 characters. Development only - set a real random value in production.
-    secret_key: str = "dev-only-secret-key-change-me-in-production"
+    secret_key: str = DEV_SECRET_KEY
 
     # Login token: lifetime, and whether the cookie is sent over HTTPS only
     access_token_expire_minutes: int = 60 * 24 * 7
@@ -37,6 +44,16 @@ class Settings(BaseSettings):
 
     # The built frontend, served by app.site (production only)
     frontend_dir: str = "../frontend/dist"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @model_validator(mode="after")
+    def _check_production_secret(self) -> "Settings":
+        if self.is_production and (self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32):
+            raise ValueError("In production SECRET_KEY must be a random string of at least 32 characters")
+        return self
 
 
 @lru_cache

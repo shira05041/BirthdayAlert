@@ -7,6 +7,8 @@ export interface AuthState {
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, name: string) => Promise<void>
   logout: () => Promise<void>
+  /** Log out on every device, this one included */
+  logoutAll: () => Promise<void>
   setUser: (user: User) => void
 }
 

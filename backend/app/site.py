@@ -21,6 +21,19 @@ from app.config import get_settings
 from app.main import app as api
 
 
+# Sent with every response. The app loads nothing from other sites.
+SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    ),
+}
+
+
 class SpaStaticFiles(StaticFiles):
     """Static files, with index.html for unknown paths.
 
@@ -44,6 +57,14 @@ class SpaStaticFiles(StaticFiles):
 
 def create_site(frontend_dir: Path) -> FastAPI:
     site = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @site.middleware("http")
+    async def add_security_headers(request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+
     site.mount("/api", api)
     site.mount("/", SpaStaticFiles(directory=frontend_dir, html=True), name="frontend")
     return site

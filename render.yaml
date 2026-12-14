@@ -12,6 +12,9 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
+      # Turns off the API docs and refuses to start with a weak SECRET_KEY
+      - key: ENVIRONMENT
+        value: production
       # The Neon connection string. Filled in by hand when the Blueprint is created.
       - key: DATABASE_URL
         sync: false
