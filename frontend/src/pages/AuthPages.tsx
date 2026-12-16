@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { ApiError, api, errorMessage } from '../api'
 import { useAuth } from '../useAuth'
-import { Button, Card, ErrorBox, Field } from '../components/ui'
+import { Button, Card, ErrorBox, Field, PasswordField } from '../components/ui'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -61,10 +61,8 @@ export function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <Field
+        <PasswordField
           label="סיסמה"
-          type="password"
-          dir="ltr"
           autoComplete="current-password"
           required
           value={password}
@@ -155,10 +153,8 @@ export function RegisterPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <Field
+        <PasswordField
           label="סיסמה"
-          type="password"
-          dir="ltr"
           autoComplete="new-password"
           required
           maxLength={128}
@@ -328,10 +324,8 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout title="בחירת סיסמה חדשה">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field
+        <PasswordField
           label="סיסמה חדשה"
-          type="password"
-          dir="ltr"
           autoComplete="new-password"
           required
           maxLength={128}
@@ -339,10 +333,8 @@ export function ResetPasswordPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Field
+        <PasswordField
           label="שוב את הסיסמה החדשה"
-          type="password"
-          dir="ltr"
           autoComplete="new-password"
           required
           maxLength={128}

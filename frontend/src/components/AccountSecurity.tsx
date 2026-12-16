@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage } from '../api'
 import { useAuth } from '../useAuth'
 import { useToast } from '../useToast'
-import { Button, Card, ErrorBox, Field } from './ui'
+import { Button, Card, ErrorBox, PasswordField } from './ui'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -48,19 +48,15 @@ function ChangePassword() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <h3 className="font-semibold">שינוי סיסמה</h3>
-      <Field
+      <PasswordField
         label="סיסמה נוכחית"
-        type="password"
-        dir="ltr"
         autoComplete="current-password"
         required
         value={current}
         onChange={(e) => setCurrent(e.target.value)}
       />
-      <Field
+      <PasswordField
         label="סיסמה חדשה"
-        type="password"
-        dir="ltr"
         autoComplete="new-password"
         required
         maxLength={128}
@@ -68,10 +64,8 @@ function ChangePassword() {
         value={next}
         onChange={(e) => setNext(e.target.value)}
       />
-      <Field
+      <PasswordField
         label="שוב את הסיסמה החדשה"
-        type="password"
-        dir="ltr"
         autoComplete="new-password"
         required
         maxLength={128}
@@ -142,10 +136,8 @@ function DeleteAccount() {
     <form onSubmit={handleSubmit} className="space-y-3">
       <h3 className="font-semibold text-red-700">מחיקת החשבון</h3>
       <p className="text-sm text-slate-600">החשבון, אנשי הקשר והאירועים יימחקו לצמיתות.</p>
-      <Field
+      <PasswordField
         label="סיסמה, לאישור"
-        type="password"
-        dir="ltr"
         autoComplete="current-password"
         required
         value={password}
