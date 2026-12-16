@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api'
 import { Button, Card, ErrorBox, Field, TextArea } from '../components/ui'
+import { useToast } from '../useToast'
 
 const RELATION_SUGGESTIONS = ['משפחה', 'חברים', 'עבודה', 'שכנים']
 
@@ -12,6 +13,7 @@ export function ContactFormPage() {
   const contactId = params.id === undefined ? null : Number(params.id)
   const isEdit = contactId !== null
   const navigate = useNavigate()
+  const toast = useToast()
 
   const [name, setName] = useState('')
   const [relation, setRelation] = useState('')
@@ -62,6 +64,7 @@ export function ContactFormPage() {
       } else {
         await api.updateContact(contactId, data)
       }
+      toast.success(contactId === null ? 'איש הקשר נוסף.' : 'איש הקשר נשמר.')
       navigate('/contacts')
     } catch (err) {
       setError(errorMessage(err))

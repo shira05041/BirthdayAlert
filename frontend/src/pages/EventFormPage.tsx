@@ -8,6 +8,7 @@ import { ReminderPicker } from '../components/ReminderPicker'
 import { Button, Card, ErrorBox, Field } from '../components/ui'
 import { MIN_GREGORIAN_YEAR, MIN_HEBREW_YEAR, YearPicker } from '../components/YearPicker'
 import { useAuth } from '../useAuth'
+import { useToast } from '../useToast'
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, GREGORIAN_MONTHS, HEBREW_MONTHS, hebrewNumeral } from '../format'
 
 const EVENT_TYPES: EventType[] = ['birthday', 'anniversary', 'yahrzeit', 'other']
@@ -74,6 +75,7 @@ export function EventFormPage() {
   const isEdit = eventId !== null
   const navigate = useNavigate()
   const { user } = useAuth()
+  const toast = useToast()
 
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const [reminderDays, setReminderDays] = useState<number[]>(() => user?.default_reminder_days ?? [])
@@ -161,6 +163,7 @@ export function EventFormPage() {
       } else {
         await api.updateEvent(eventId, data)
       }
+      toast.success(eventId === null ? 'האירוע נוסף.' : 'האירוע נשמר.')
       navigate('/contacts')
     } catch (err) {
       const missingThirtieth =
@@ -179,6 +182,7 @@ export function EventFormPage() {
     setBusy(true)
     try {
       await api.deleteEvent(eventId)
+      toast.success('האירוע נמחק.')
       navigate('/contacts')
     } catch (err) {
       setError(errorMessage(err))

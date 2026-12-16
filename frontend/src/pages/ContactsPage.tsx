@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, type Contact } from '../api'
 import { Card, ErrorBox } from '../components/ui'
+import { useToast } from '../useToast'
 import { EVENT_TYPE_ICONS, eventLabel, formatEventDate, formatReminderDays } from '../format'
 
 export function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const toast = useToast()
 
   useEffect(() => {
     let cancelled = false
@@ -37,12 +39,12 @@ export function ContactsPage() {
     if (!window.confirm(`למחוק את איש הקשר ${contact.name}?${warning}`)) {
       return
     }
-    setError('')
     try {
       await api.deleteContact(contact.id)
       setContacts((current) => current?.filter((c) => c.id !== contact.id) ?? null)
+      toast.success(`${contact.name} נמחק.`)
     } catch (err) {
-      setError(errorMessage(err))
+      toast.error(errorMessage(err))
     }
   }
 

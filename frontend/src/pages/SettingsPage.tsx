@@ -6,6 +6,7 @@ import { AccountSecurity } from '../components/AccountSecurity'
 import { ReminderPicker } from '../components/ReminderPicker'
 import { Button, Card, ErrorBox, Field } from '../components/ui'
 import { useAuth } from '../useAuth'
+import { useToast } from '../useToast'
 
 const TIMEZONES: { value: string; label: string }[] = [
   { value: 'Asia/Jerusalem', label: 'ישראל' },
@@ -27,6 +28,7 @@ function hourLabel(hour: number): string {
 
 export function SettingsPage() {
   const { user, setUser } = useAuth()
+  const toast = useToast()
   // Layout only renders this page for a logged-in user
   const current = user!
 
@@ -35,7 +37,6 @@ export function SettingsPage() {
   const [timezone, setTimezone] = useState(current.timezone)
   const [reminderDays, setReminderDays] = useState(current.default_reminder_days)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const timezones = TIMEZONES.some((zone) => zone.value === current.timezone)
@@ -45,7 +46,6 @@ export function SettingsPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    setSaved(false)
     if (!name.trim()) {
       setError('צריך למלא שם.')
       return
@@ -59,19 +59,11 @@ export function SettingsPage() {
         default_reminder_days: reminderDays,
       })
       setUser(updated)
-      setSaved(true)
+      toast.success('ההגדרות נשמרו.')
     } catch (err) {
       setError(errorMessage(err))
     } finally {
       setBusy(false)
-    }
-  }
-
-  // Any change hides the "saved" message
-  function changed<T>(setter: (value: T) => void) {
-    return (value: T) => {
-      setSaved(false)
-      setter(value)
     }
   }
 
@@ -93,7 +85,7 @@ export function SettingsPage() {
             required
             maxLength={100}
             value={name}
-            onChange={(e) => changed(setName)(e.target.value)}
+            onChange={(e) => setName(e.target.value)}
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -101,7 +93,7 @@ export function SettingsPage() {
               <span className="mb-1 block text-sm font-medium text-slate-700">שעת שליחה</span>
               <select
                 value={sendHour}
-                onChange={(e) => changed(setSendHour)(Number(e.target.value))}
+                onChange={(e) => setSendHour(Number(e.target.value))}
                 className={SELECT_CLASSES}
               >
                 {Array.from({ length: 24 }, (_, hour) => (
@@ -115,7 +107,7 @@ export function SettingsPage() {
               <span className="mb-1 block text-sm font-medium text-slate-700">אזור זמן</span>
               <select
                 value={timezone}
-                onChange={(e) => changed(setTimezone)(e.target.value)}
+                onChange={(e) => setTimezone(e.target.value)}
                 className={SELECT_CLASSES}
               >
                 {timezones.map((zone) => (
@@ -131,7 +123,7 @@ export function SettingsPage() {
             <ReminderPicker
               label="תזכורות ברירת מחדל"
               value={reminderDays}
-              onChange={changed(setReminderDays)}
+              onChange={setReminderDays}
             />
             <p className="mt-1 text-xs text-slate-500">
               אירוע חדש יקבל את התזכורות האלה. אירועים קיימים לא ישתנו.
@@ -139,11 +131,6 @@ export function SettingsPage() {
           </div>
 
           <ErrorBox>{error}</ErrorBox>
-          {saved && (
-            <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-              ההגדרות נשמרו.
-            </div>
-          )}
 
           <Button type="submit" disabled={busy}>
             {busy ? 'שומרים...' : 'שמירה'}

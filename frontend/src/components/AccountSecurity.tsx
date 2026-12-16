@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage } from '../api'
 import { useAuth } from '../useAuth'
+import { useToast } from '../useToast'
 import { Button, Card, ErrorBox, Field } from './ui'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -16,13 +17,12 @@ function ChangePassword() {
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    setSaved(false)
     if (next.length < MIN_PASSWORD_LENGTH) {
       setError(`הסיסמה החדשה צריכה להיות באורך ${MIN_PASSWORD_LENGTH} תווים לפחות.`)
       return
@@ -37,7 +37,7 @@ function ChangePassword() {
       setCurrent('')
       setNext('')
       setConfirm('')
-      setSaved(true)
+      toast.success('הסיסמה שונתה. שאר המכשירים נותקו.')
     } catch (err) {
       setError(wrongPasswordMessage(err))
     } finally {
@@ -79,11 +79,6 @@ function ChangePassword() {
         onChange={(e) => setConfirm(e.target.value)}
       />
       <ErrorBox>{error}</ErrorBox>
-      {saved && (
-        <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-          הסיסמה שונתה. שאר המכשירים נותקו.
-        </div>
-      )}
       <Button type="submit" disabled={busy}>
         {busy ? 'שומרים...' : 'שינוי סיסמה'}
       </Button>

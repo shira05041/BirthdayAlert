@@ -15,6 +15,7 @@ import {
 } from '../api'
 import { Card, ErrorBox } from '../components/ui'
 import { useAuth } from '../useAuth'
+import { useToast } from '../useToast'
 
 const PAGE_SIZE = 25
 
@@ -110,11 +111,22 @@ function StatusBadge({ user }: { user: AdminUser }) {
   )
 }
 
-function ActionButton({ onClick, danger, children }: { onClick: () => void; danger?: boolean; children: string }) {
+function ActionButton({
+  onClick,
+  danger,
+  disabled,
+  children,
+}: {
+  onClick: () => void
+  danger?: boolean
+  disabled?: boolean
+  children: string
+}) {
   return (
     <button
       onClick={onClick}
-      className={`whitespace-nowrap text-sm hover:underline ${danger ? 'text-red-600' : 'text-rose-700'}`}
+      disabled={disabled}
+      className={`whitespace-nowrap text-sm hover:underline disabled:cursor-wait disabled:text-slate-400 disabled:no-underline ${danger ? 'text-red-600' : 'text-rose-700'}`}
     >
       {children}
     </button>
@@ -128,8 +140,10 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState<Page<AdminUser> | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  // The user whose action is waiting for the server; their buttons are disabled meanwhile
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const toast = useToast()
 
   // Search after a short pause in typing
   useEffect(() => {
@@ -152,24 +166,25 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
   }, [query, status, offset, reloadKey])
 
   const run = useCallback(
-    async (action: () => Promise<unknown>, success: string) => {
-      setError('')
-      setNotice('')
+    async (user: AdminUser, action: () => Promise<unknown>, success: string) => {
+      setBusyId(user.id)
       try {
         await action()
-        setNotice(success)
+        toast.success(success)
         setReloadKey((key) => key + 1)
         onChanged()
       } catch (err) {
-        setError(adminError(err))
+        toast.error(adminError(err))
+      } finally {
+        setBusyId(null)
       }
     },
-    [onChanged],
+    [onChanged, toast],
   )
 
   function block(user: AdminUser) {
     if (window.confirm(`לחסום את ${user.email}? המשתמש ינותק מיד ולא יקבל תזכורות. הנתונים נשמרים.`)) {
-      void run(() => api.admin.block(user.id), `${user.email} נחסם.`)
+      void run(user, () => api.admin.block(user.id), `${user.email} נחסם.`)
     }
   }
 
@@ -180,7 +195,7 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
     if (typed === null) {
       return
     }
-    void run(() => api.admin.deleteUser(user.id, typed.trim()), `${user.email} נמחק.`)
+    void run(user, () => api.admin.deleteUser(user.id, typed.trim()), `${user.email} נמחק.`)
   }
 
   const pages = page ? Math.max(1, Math.ceil(page.total / PAGE_SIZE)) : 1
@@ -213,11 +228,6 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
       </div>
 
       <ErrorBox>{error}</ErrorBox>
-      {notice && (
-        <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-          {notice}
-        </div>
-      )}
 
       {page === null ? (
         <p className="text-slate-500">טוען...</p>
@@ -237,7 +247,9 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {page.items.map((user) => (
+              {page.items.map((user) => {
+                const busy = busyId === user.id
+                return (
                 <tr key={user.id}>
                   <td className="px-3 py-2">
                     <div className="font-medium">{user.name}</div>
@@ -257,37 +269,49 @@ function UsersTab({ onChanged }: { onChanged: () => void }) {
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {!user.email_verified && (
                         <ActionButton
-                          onClick={() => void run(() => api.admin.resendVerification(user.id), `נשלח קישור אימות אל ${user.email}.`)}
+                          disabled={busy}
+                          onClick={() =>
+                            void run(user, () => api.admin.resendVerification(user.id), `נשלח קישור אימות אל ${user.email}.`)
+                          }
                         >
                           קישור אימות
                         </ActionButton>
                       )}
                       {user.is_active && (
                         <ActionButton
-                          onClick={() => void run(() => api.admin.sendReset(user.id), `נשלח קישור לאיפוס סיסמה אל ${user.email}.`)}
+                          disabled={busy}
+                          onClick={() =>
+                            void run(user, () => api.admin.sendReset(user.id), `נשלח קישור לאיפוס סיסמה אל ${user.email}.`)
+                          }
                         >
                           איפוס סיסמה
                         </ActionButton>
                       )}
                       {!user.is_admin &&
                         (user.is_active ? (
-                          <ActionButton onClick={() => block(user)}>חסימה</ActionButton>
+                          <ActionButton disabled={busy} onClick={() => block(user)}>
+                            חסימה
+                          </ActionButton>
                         ) : (
                           <ActionButton
-                            onClick={() => void run(() => api.admin.unblock(user.id), `החסימה של ${user.email} שוחררה.`)}
+                            disabled={busy}
+                            onClick={() =>
+                              void run(user, () => api.admin.unblock(user.id), `החסימה של ${user.email} שוחררה.`)
+                            }
                           >
                             שחרור
                           </ActionButton>
                         ))}
                       {!user.is_admin && (
-                        <ActionButton danger onClick={() => remove(user)}>
+                        <ActionButton danger disabled={busy} onClick={() => remove(user)}>
                           מחיקה
                         </ActionButton>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
